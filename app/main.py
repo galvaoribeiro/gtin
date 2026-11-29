@@ -555,6 +555,13 @@ if settings.ENVIRONMENT == "development":
         "http://127.0.0.1:3000",
     ])
 
+# Origens extras (ex.: site de staging no Railway), separadas por vírgula.
+cors_origins.extend(
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_EXTRA_ORIGINS", "").split(",")
+    if origin.strip()
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
