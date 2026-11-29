@@ -214,6 +214,32 @@ def test_production_allowlist_limits_recipients_for_controlled_test(db, monkeypa
     assert [m["To"] for m in sender.messages] == ["dono+teste@example.com"]
 
 
+def test_production_allowlist_expires_on_scheduled_date(db, monkeypatch):
+    _account(db, "Cliente", NOW - timedelta(hours=1), email="cliente@empresa.com.br")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "EMAIL_EXCLUDED_ORG_IDS", "none")
+    monkeypatch.setattr(settings, "EMAIL_ALLOWED_RECIPIENTS", "dono+teste@example.com")
+    # 30/11 em Brasília: liberação geral marcada para 01/12.
+    monkeypatch.setattr(settings, "EMAIL_ALLOWED_RECIPIENTS_UNTIL", "2026-11-30")
+    before = datetime(2026, 11, 30, 2, 59)  # 29/11 23:59 BRT
+    after = datetime(2026, 11, 30, 3, 0)    # 30/11 00:00 BRT
+    assert not le.allowlist_expired(before)
+    assert le.allowlist_expired(after)
+    sender = FakeSender()
+    le.run(db, dry_run=False, now_utc=before, sender=sender)
+    assert sender.messages == []
+    le.run(db, dry_run=False, now_utc=after, sender=sender)
+    assert [m["To"] for m in sender.messages] == ["cliente@empresa.com.br"]
+
+
+def test_allowlist_never_expires_outside_production(monkeypatch):
+    monkeypatch.setattr(settings, "ENVIRONMENT", "staging")
+    monkeypatch.setattr(settings, "EMAIL_ALLOWED_RECIPIENTS", "eu@example.com")
+    monkeypatch.setattr(settings, "EMAIL_ALLOWED_RECIPIENTS_UNTIL", "2020-01-01")
+    assert not le.allowlist_expired(datetime(2026, 12, 1))
+    assert not le.recipient_allowed("cliente@empresa.com.br", datetime(2026, 12, 1))
+
+
 def test_outside_production_only_allowlisted_recipients(db, monkeypatch):
     _account(db, "Nova", NOW - timedelta(hours=1), email="cliente@empresa.com.br")
     _account(db, "Teste", NOW - timedelta(hours=1), email="eu@example.com")

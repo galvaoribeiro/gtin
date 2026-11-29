@@ -86,6 +86,14 @@ def main() -> int:
     print(f"[EMAILS] Modo: {mode}. Ambiente: {settings.ENVIRONMENT}.")
     if not settings.EMAIL_LIFECYCLE_ENABLED:
         print("[EMAILS] EMAIL_LIFECYCLE_ENABLED desligado: o job só simula.")
+    if settings.EMAIL_ALLOWED_RECIPIENTS and settings.ENVIRONMENT == "production":
+        from app.services.lifecycle_emails import allowlist_expired
+
+        if allowlist_expired():
+            print(f"[EMAILS] Allowlist expirou em {settings.EMAIL_ALLOWED_RECIPIENTS_UNTIL}: envio liberado para todos.")
+        else:
+            until = settings.EMAIL_ALLOWED_RECIPIENTS_UNTIL or "sem data"
+            print(f"[EMAILS] Teste controlado: só a allowlist recebe (até {until}).")
     for reason in report.blockers:
         print(f"[EMAILS] Envio real bloqueado: {reason}")
 

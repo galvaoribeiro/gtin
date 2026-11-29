@@ -120,19 +120,35 @@ def excluded_org_ids() -> set[int]:
     return ids
 
 
-def lifecycle_start() -> Optional[datetime]:
-    """Data mínima de cadastro para boas-vindas e dias 2/7 (meia-noite BRT, em UTC)."""
-    if not settings.EMAIL_LIFECYCLE_START:
+def _brt_midnight_utc(value: str) -> Optional[datetime]:
+    """'AAAA-MM-DD' -> meia-noite em Brasília, como datetime UTC sem fuso."""
+    if not value:
         return None
-    day = date.fromisoformat(settings.EMAIL_LIFECYCLE_START)
+    day = date.fromisoformat(value)
     local = SAO_PAULO_TZ.localize(datetime(day.year, day.month, day.day))
     return local.astimezone(pytz.utc).replace(tzinfo=None)
 
 
-def recipient_allowed(email: str) -> bool:
-    """Fora de produção, só a allowlist recebe. Em produção, todos."""
+def lifecycle_start() -> Optional[datetime]:
+    """Data mínima de cadastro para boas-vindas e dias 2/7 (meia-noite BRT, em UTC)."""
+    return _brt_midnight_utc(settings.EMAIL_LIFECYCLE_START)
+
+
+def allowlist_expired(now_utc: Optional[datetime] = None) -> bool:
+    """
+    Em produção, a allowlist (teste controlado) deixa de valer na data
+    EMAIL_ALLOWED_RECIPIENTS_UNTIL (meia-noite BRT). Fora de produção ela vale sempre.
+    """
+    if settings.ENVIRONMENT != "production":
+        return False
+    until = _brt_midnight_utc(settings.EMAIL_ALLOWED_RECIPIENTS_UNTIL)
+    return until is not None and (now_utc or datetime.utcnow()) >= until
+
+
+def recipient_allowed(email: str, now_utc: Optional[datetime] = None) -> bool:
+    """Fora de produção, só a allowlist recebe. Em produção, todos (ou a allowlist, enquanto valer)."""
     allowed = [item.lower() for item in _csv(settings.EMAIL_ALLOWED_RECIPIENTS)]
-    if settings.ENVIRONMENT == "production" and not allowed:
+    if settings.ENVIRONMENT == "production" and (not allowed or allowlist_expired(now_utc)):
         return True
     email = (email or "").lower()
     for item in allowed:
@@ -584,7 +600,7 @@ def run(
         return report
 
     for candidate in find_candidates(db, now_utc):
-        if not recipient_allowed(candidate.email):
+        if not recipient_allowed(candidate.email, now_utc):
             report.skipped_not_allowed.append(candidate)
             continue
         report.planned.append(candidate)
