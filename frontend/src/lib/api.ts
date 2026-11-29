@@ -117,6 +117,8 @@ export interface UserData {
   impersonated?: boolean;
   actor_user_id?: number | null;
   actor_email?: string | null;
+  /** False para organizações que não devem ver ofertas no painel. */
+  show_upgrade_notices?: boolean;
 }
 
 /**

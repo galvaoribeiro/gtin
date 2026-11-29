@@ -52,6 +52,10 @@ class UserResponse(UserBase):
     impersonated: bool = Field(default=False, description="Sessão de impersonação ativa")
     actor_user_id: Optional[int] = Field(None, description="ID do admin que está impersonando")
     actor_email: Optional[str] = Field(None, description="Email do admin que está impersonando")
+    show_upgrade_notices: bool = Field(
+        default=True,
+        description="Se o painel pode mostrar ofertas (planos, Bulk). False para organizações em EMAIL_EXCLUDED_ORG_IDS.",
+    )
     
     class Config:
         from_attributes = True

@@ -24,6 +24,7 @@ from app.core.rate_limit import get_stored_client_ip
 from app.api.deps import get_current_user, oauth2_scheme
 from app.services.email_service import send_password_reset_email
 from app.services.api_key_service import issue_api_key
+from app.services.lifecycle_emails import excluded_org_ids
 
 logger = logging.getLogger(__name__)
 
@@ -216,6 +217,7 @@ def get_me(
         impersonated=impersonated,
         actor_user_id=actor_user_id,
         actor_email=actor_email,
+        show_upgrade_notices=current_user.organization_id not in excluded_org_ids(),
     )
 
 

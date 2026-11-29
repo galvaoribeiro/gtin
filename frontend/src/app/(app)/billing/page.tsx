@@ -2,6 +2,7 @@
 
 import { Fragment, useEffect, useState } from "react";
 import { parseSelfServePlan } from "@/lib/marketing/constants";
+import { CancelExitBulkNotice } from "@/components/upsell/bulk-notices";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -329,6 +330,8 @@ export default function BillingPage() {
           )}
         </CardContent>
       </Card>
+
+      {subscription?.cancel_at_period_end && <CancelExitBulkNotice />}
 
       {showChosenPlan && chosenPlanInfo && (
         <Card className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950">

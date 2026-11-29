@@ -7,6 +7,7 @@ import {
   BarChart3,
   Building2,
   CreditCard,
+  FileSpreadsheet,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -25,6 +26,7 @@ const sidebarLinks: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/api-keys", label: "Chave de Acesso", icon: KeyRound },
   { href: "/usage", label: "Uso", icon: BarChart3 },
   { href: "/billing", label: "Cobrança", icon: CreditCard },
+  { href: "/bulk", label: "Catálogo em lote (Bulk)", icon: FileSpreadsheet },
   { href: "/settings", label: "Configurações", icon: Settings },
 ];
 
