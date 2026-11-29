@@ -14,7 +14,8 @@ Regras de segurança (ver também scripts/send_lifecycle_emails.py):
 - Boas-vindas, dia 2 e dia 7 só para contas criadas a partir de EMAIL_LIFECYCLE_START.
 - EMAIL_EXCLUDED_ORG_IDS nunca recebe nada.
 - Fora de produção, só destinatários em EMAIL_ALLOWED_RECIPIENTS.
-- Em produção, o envio real exige EMAIL_EXCLUDED_ORG_IDS preenchido.
+- Em produção, o envio real exige EMAIL_EXCLUDED_ORG_IDS definido (ids, ou "none"
+  para registrar a decisão de não excluir ninguém).
 - Todo e-mail tem link de descadastro (LGPD); quem se descadastra não recebe mais.
 - Cada (usuário, tipo, período) é enviado uma única vez (tabela email_log).
 """
@@ -99,9 +100,19 @@ def _csv(value: str) -> list[str]:
     return [item.strip() for item in (value or "").split(",") if item.strip()]
 
 
+NO_EXCLUSIONS = "none"
+
+
+def exclusion_list_decided() -> bool:
+    """True quando a lista foi definida: com ids ou explicitamente "none" (sem exclusões)."""
+    return bool(settings.EMAIL_EXCLUDED_ORG_IDS.strip())
+
+
 def excluded_org_ids() -> set[int]:
     ids: set[int] = set()
     for item in _csv(settings.EMAIL_EXCLUDED_ORG_IDS):
+        if item.lower() == NO_EXCLUSIONS:
+            continue
         try:
             ids.add(int(item))
         except ValueError:
@@ -141,8 +152,8 @@ def real_send_blockers() -> list[str]:
         reasons.append("EMAIL_LIFECYCLE_START não definido")
     if not settings.SMTP_HOST:
         reasons.append("SMTP não configurado")
-    if settings.ENVIRONMENT == "production" and not excluded_org_ids():
-        reasons.append("produção exige EMAIL_EXCLUDED_ORG_IDS (lista de exclusão)")
+    if settings.ENVIRONMENT == "production" and not exclusion_list_decided():
+        reasons.append('produção exige EMAIL_EXCLUDED_ORG_IDS (ids separados por vírgula, ou "none" para nenhuma exclusão)')
     if settings.ENVIRONMENT != "production" and not _csv(settings.EMAIL_ALLOWED_RECIPIENTS):
         reasons.append("fora de produção é preciso EMAIL_ALLOWED_RECIPIENTS")
     return reasons

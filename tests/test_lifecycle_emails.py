@@ -191,6 +191,29 @@ def test_production_requires_exclusion_list(db, monkeypatch):
     assert sender.messages == []
 
 
+def test_production_accepts_explicit_none_as_no_exclusions(db, monkeypatch):
+    org, _ = _account(db, "Nova", NOW - timedelta(hours=1))
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "EMAIL_ALLOWED_RECIPIENTS", "")
+    monkeypatch.setattr(settings, "EMAIL_EXCLUDED_ORG_IDS", "none")
+    assert le.excluded_org_ids() == set()
+    sender = FakeSender()
+    report = le.run(db, dry_run=False, now_utc=NOW, sender=sender)
+    assert report.blockers == []
+    assert [m["To"] for m in sender.messages] == ["nova@example.com"]
+
+
+def test_production_allowlist_limits_recipients_for_controlled_test(db, monkeypatch):
+    _account(db, "Cliente", NOW - timedelta(hours=1), email="cliente@empresa.com.br")
+    _account(db, "Dono", NOW - timedelta(hours=1), email="dono+teste@example.com")
+    monkeypatch.setattr(settings, "ENVIRONMENT", "production")
+    monkeypatch.setattr(settings, "EMAIL_EXCLUDED_ORG_IDS", "none")
+    monkeypatch.setattr(settings, "EMAIL_ALLOWED_RECIPIENTS", "dono+teste@example.com")
+    sender = FakeSender()
+    le.run(db, dry_run=False, now_utc=NOW, sender=sender)
+    assert [m["To"] for m in sender.messages] == ["dono+teste@example.com"]
+
+
 def test_outside_production_only_allowlisted_recipients(db, monkeypatch):
     _account(db, "Nova", NOW - timedelta(hours=1), email="cliente@empresa.com.br")
     _account(db, "Teste", NOW - timedelta(hours=1), email="eu@example.com")

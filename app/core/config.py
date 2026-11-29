@@ -69,6 +69,7 @@ class Settings:
     # Evita disparar para toda a base antiga ao ligar o job.
     EMAIL_LIFECYCLE_START: str = os.getenv("EMAIL_LIFECYCLE_START", "").strip()
     # Organizações que nunca recebem estes e-mails (ids separados por vírgula).
+    # Em produção é obrigatório: use "none" para registrar que ninguém é excluído.
     EMAIL_EXCLUDED_ORG_IDS: str = os.getenv("EMAIL_EXCLUDED_ORG_IDS", "").strip()
     # Fora de produção, só estes destinatários recebem (e-mails ou @dominio, por vírgula).
     EMAIL_ALLOWED_RECIPIENTS: str = os.getenv("EMAIL_ALLOWED_RECIPIENTS", "").strip()
