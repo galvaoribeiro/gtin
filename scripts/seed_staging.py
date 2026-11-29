@@ -10,6 +10,7 @@ O que faz (tudo idempotente):
 1. Cria as tabelas dos modelos (organizations, users, api_keys, uso...).
 2. Cria a tabela products e os índices de busca, se não existirem.
 3. Carrega a amostra de produtos (amostra_GTIN.csv + staging_seed/products_extra.jsonl).
+4. Promove a admin as contas em STAGING_ADMIN_EMAILS (e-mails separados por vírgula).
 
 Não roda em produção: recusa se RAILWAY_ENVIRONMENT_NAME/ENVIRONMENT for
 "production" ou se products já tiver mais de 50 mil linhas.
@@ -170,6 +171,19 @@ def main() -> None:
         total = conn.execute(text("SELECT count(*) FROM products")).scalar_one()
 
     print(f"[SEED] Produtos na amostra: {len(rows)}. Total em products: {total}.")
+
+    # Contas que viram admin no staging (para testar as telas /admin).
+    admin_emails = [e.strip().lower() for e in os.getenv("STAGING_ADMIN_EMAILS", "").split(",") if e.strip()]
+    if admin_emails:
+        from sqlalchemy import bindparam
+
+        with engine.begin() as conn:
+            result = conn.execute(
+                text("UPDATE users SET role = 'admin' WHERE lower(email) IN :emails AND role <> 'admin'")
+                .bindparams(bindparam("emails", expanding=True)),
+                {"emails": admin_emails},
+            )
+        print(f"[SEED] Contas promovidas a admin no staging: {result.rowcount}.")
 
 
 if __name__ == "__main__":

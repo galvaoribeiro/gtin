@@ -1838,6 +1838,33 @@ export interface AdminMonitoringResponse {
   }>;
 }
 
+export type AdminBulkQuoteLine = { quantity: number; unit_price: string; subtotal: string };
+
+export type AdminBulkEnrichResponse = {
+  total_rows: number;
+  unique_valid: number;
+  duplicates: number;
+  invalid: number;
+  invalid_examples: string[];
+  found: number;
+  not_found: number;
+  quote_lines: AdminBulkQuoteLine[];
+  quote_total: string;
+  quote_total_cents: number;
+  custom_quote: boolean;
+  self_service_max: number;
+  csv: string;
+};
+
+/** Entrega do Bulk: envia o CSV do cliente e recebe resumo, orçamento e CSV enriquecido. */
+export function adminBulkEnrich(filename: string, content: string) {
+  return adminFetch<AdminBulkEnrichResponse>("/v1/admin/bulk/enrich", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename, content }),
+  });
+}
+
 export function adminGetMonitoring() {
   return adminFetch<AdminMonitoringResponse>("/v1/admin/monitoring");
 }
