@@ -94,13 +94,28 @@ def test_welcome_only_for_accounts_created_after_start(db):
     assert _kinds(le.find_candidates(db, NOW)) == [("welcome", "nova@example.com")]
 
 
-def test_welcome_includes_signup_key_and_curl(db):
+def test_welcome_has_no_full_key_or_curl(db):
     _account(db, "Nova", NOW - timedelta(hours=1))
     candidate = le.find_candidates(db, NOW)[0]
     msg = le.build_message(candidate)
     plain = msg.get_body(preferencelist=("plain",)).get_content()
-    assert "sk_live_nova" in plain
-    assert 'curl -H "X-API-Key: sk_live_nova" https://api.test/v1/gtins/7894900011517' in plain
+    html_body = msg.get_body(preferencelist=("html",)).get_content()
+    assert msg["Subject"] == "Sua conta no Pesquisa GTIN está pronta"
+    for body in (plain, html_body):
+        assert "sk_live_nova" not in body
+        assert "curl" not in body
+    assert "7894900011517" in plain
+    assert "https://site.test/dashboard" in plain
+
+
+def test_activation_d2_uses_placeholder_key(db):
+    _account(db, "Parada", NOW - timedelta(hours=60))
+    candidate = le.find_candidates(db, NOW)[0]
+    assert candidate.kind == "activation_d2"
+    plain = le.build_message(candidate).get_body(preferencelist=("plain",)).get_content()
+    assert "sk_live_parada" not in plain
+    assert 'curl -H "X-API-Key: SUA_CHAVE"' in plain
+    assert "Chave de Acesso" in plain
 
 
 def test_activation_d2_only_without_successful_query_and_in_business_hours(db):
@@ -119,7 +134,7 @@ def test_no_back_to_back_lifecycle_emails(db):
     sender = FakeSender()
     le.run(db, dry_run=False, now_utc=NOW, sender=sender)  # boas-vindas atrasadas
     le.run(db, dry_run=False, now_utc=NOW + timedelta(hours=2), sender=sender)  # já seria dia 2
-    assert [m["Subject"] for m in sender.messages] == ["Sua chave de API do Pesquisa GTIN está pronta"]
+    assert [m["Subject"] for m in sender.messages] == ["Sua conta no Pesquisa GTIN está pronta"]
     later = le.find_candidates(db, NOW + timedelta(hours=21))
     assert [c.kind for c in later] == ["activation_d2"]
 
