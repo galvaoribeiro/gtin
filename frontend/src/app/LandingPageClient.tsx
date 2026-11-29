@@ -315,7 +315,6 @@ export default function LandingPageClient() {
       </section>
 
       {/* Por que confiar no dado */}
-      {/* TODO(revisar antes de produção): confirmar as descrições dos CEST 03.010.01 e 03.007.00. */}
       <section id="qualidade-do-dado" className="py-24 px-6">
         <div className="max-w-5xl mx-auto grid gap-10 md:grid-cols-2 md:items-center">
           <div className="space-y-4">
