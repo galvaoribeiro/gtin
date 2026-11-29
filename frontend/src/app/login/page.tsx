@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,24 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+import { parseSelfServePlan } from "@/lib/marketing/constants";
+
+function RegisterLink({ href }: { href: string }) {
+  return (
+    <Link
+      href={href}
+      className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
+    >
+      Criar conta
+    </Link>
+  );
+}
+
+// Mantém o plano escolhido na landing ao trocar de "Entrar" para "Criar conta".
+function RegisterLinkWithPlan() {
+  const plan = parseSelfServePlan(useSearchParams().get("plan"));
+  return <RegisterLink href={plan ? `/register?plan=${plan}` : "/register"} />;
+}
 
 export default function LoginPage() {
   const { login, isLoading, error } = useAuth();
@@ -185,12 +204,9 @@ export default function LoginPage() {
           <div className="mt-6 text-center space-y-2">
             <p className="text-sm text-zinc-400">
               Não tem uma conta?{" "}
-              <Link
-                href="/register"
-                className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
-              >
-                Criar conta
-              </Link>
+              <Suspense fallback={<RegisterLink href="/register" />}>
+                <RegisterLinkWithPlan />
+              </Suspense>
             </p>
             <Link
               href="/"

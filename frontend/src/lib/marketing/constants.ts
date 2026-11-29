@@ -37,14 +37,14 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     id: "free",
     name: "Free",
     priceLabel: "Grátis",
-    usageLabel: "Para pequenos volumes e primeiros testes de integração.",
+    usageLabel: "Para testar a integração com dados reais, sem cartão.",
     features: [
       "100 consultas/mês",
-      "1 API Key",
-      "Consulta individual via API",
+      "Chave de API pronta no cadastro",
+      "Consulta individual via API e painel",
       "10 req/min",
     ],
-    cta: "Começar gratuitamente",
+    cta: "Começar grátis",
     ctaHref: "/register",
   },
   {
@@ -55,25 +55,25 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     features: [
       "1.000 consultas/mês",
       "1 API Key",
-      "Consulta individual via API",
+      "Consulta individual via API e painel",
       "10 req/min",
     ],
-    cta: "Começar gratuitamente",
-    ctaHref: "/register",
+    cta: "Assinar Basic",
+    ctaHref: "/register?plan=basic",
   },
   {
     id: "starter",
     name: "Starter",
     priceLabel: "R$ 199,90/mês",
-    usageLabel: "Para pequenos volumes e primeiros testes de integração.",
+    usageLabel: "Para o cadastro de produtos do dia a dia em um ERP, PDV ou loja virtual.",
     features: [
       "5.000 consultas/mês",
       "Batch até 5 GTINs/requisição",
       "1 API Key",
       "60 req/min",
     ],
-    cta: "Começar gratuitamente",
-    ctaHref: "/register",
+    cta: "Assinar Starter",
+    ctaHref: "/register?plan=starter",
   },
   {
     id: "pro",
@@ -87,8 +87,8 @@ export const MARKETING_PLANS: MarketingPlan[] = [
       "90 req/min",
     ],
     highlighted: true,
-    cta: "Começar gratuitamente",
-    ctaHref: "/register",
+    cta: "Assinar Pro",
+    ctaHref: "/register?plan=pro",
   },
   {
     id: "advanced",
@@ -101,8 +101,8 @@ export const MARKETING_PLANS: MarketingPlan[] = [
       "Até 50 API Keys",
       "120 req/min",
     ],
-    cta: "Começar gratuitamente",
-    ctaHref: "/register",
+    cta: "Assinar Advanced",
+    ctaHref: "/register?plan=advanced",
   },
   {
     id: "enterprise",
@@ -120,6 +120,17 @@ export const MARKETING_PLANS: MarketingPlan[] = [
     ctaHref: `mailto:${CONTACT_EMAIL}?subject=Plano%20Enterprise%20Pesquisa%20GTIN`,
   },
 ];
+
+/** Planos pagos que podem ser escolhidos antes do cadastro (/register?plan=). */
+export const SELF_SERVE_PAID_PLANS = ["basic", "starter", "pro", "advanced"] as const;
+export type SelfServePaidPlan = (typeof SELF_SERVE_PAID_PLANS)[number];
+
+export function parseSelfServePlan(value: string | null | undefined): SelfServePaidPlan | null {
+  const plan = (value || "").toLowerCase();
+  return (SELF_SERVE_PAID_PLANS as readonly string[]).includes(plan)
+    ? (plan as SelfServePaidPlan)
+    : null;
+}
 
 export type FaqItem = {
   question: string;
@@ -160,12 +171,12 @@ export const API_FAQ: FaqItem[] = [
   {
     question: "Como funciona a autenticação?",
     answer:
-      "Use X-API-Key: sk_live_... ou Authorization: Bearer sk_live_.... A chave é gerada no painel em /api-keys após criar sua conta.",
+      "Use X-API-Key: sk_live_... ou Authorization: Bearer sk_live_.... A primeira chave é criada junto com a sua conta e aparece no painel; outras podem ser geradas em /api-keys.",
   },
   {
     question: "Existe ambiente de testes?",
     answer:
-      "O plano Free permite testar a integração real com 100 consultas/mês e 1 API Key. Crie sua conta, gere a chave e faça chamadas contra os mesmos endpoints de produção.",
+      "O plano Free permite testar a integração real com 100 consultas/mês e 1 API Key. Crie sua conta (a chave já vem pronta) e faça chamadas contra os mesmos endpoints de produção.",
   },
   {
     question: "Existe limite de consultas?",
@@ -185,7 +196,7 @@ export const API_FAQ: FaqItem[] = [
   {
     question: "Como começo a integração?",
     answer:
-      "Crie uma conta gratuita, gere sua API Key em /api-keys, consulte a documentação em /docs e faça sua primeira requisição GET /v1/gtins/{gtin}.",
+      "Crie uma conta gratuita: a chave de API já vem pronta no painel, com um exemplo de consulta. Depois veja a documentação em /docs e faça sua primeira requisição GET /v1/gtins/{gtin}.",
   },
 ];
 
@@ -233,7 +244,7 @@ export const ERP_FAQ: FaqItem[] = [
   {
     question: "Como funciona a integração?",
     answer:
-      "REST + JSON. Gere uma API Key no painel, configure o header de autenticação no seu sistema e chame GET /v1/gtins/{gtin} ou POST /v1/gtins/batch conforme o caso de uso.",
+      "REST + JSON. Crie a conta (a API Key já vem pronta no painel), configure o header de autenticação no seu sistema e chame GET /v1/gtins/{gtin} ou POST /v1/gtins/batch conforme o caso de uso.",
   },
 ];
 

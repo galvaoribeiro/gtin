@@ -47,7 +47,7 @@ export function LandingFooter() {
         </div>
 
         <div className="border-t border-border/50 pt-8 flex flex-col md:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
-          <p>&copy; 2025 PESQUISA GTIN. Todos os direitos reservados.</p>
+          <p>&copy; {new Date().getFullYear()} PESQUISA GTIN. Todos os direitos reservados.</p>
           <p>Feito com dedicação no Brasil.</p>
         </div>
       </div>

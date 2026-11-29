@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useAuth } from "@/lib/auth-context";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,41 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+import { MARKETING_PLANS, parseSelfServePlan } from "@/lib/marketing/constants";
+
+const DEFAULT_REGISTER_DESCRIPTION = "Crie sua conta grátis. A chave de API já vem pronta no painel.";
+
+// Plano escolhido na landing (/register?plan=starter): depois do cadastro o
+// usuário vai direto para a cobrança com esse plano (ver auth-context).
+function useChosenPlan() {
+  const searchParams = useSearchParams();
+  const plan = parseSelfServePlan(searchParams.get("plan"));
+  return MARKETING_PLANS.find((item) => item.id === plan) ?? null;
+}
+
+function ChosenPlanDescription() {
+  const plan = useChosenPlan();
+  if (!plan) return <>{DEFAULT_REGISTER_DESCRIPTION}</>;
+  return (
+    <>
+      Crie sua conta para assinar o plano {plan.name} ({plan.priceLabel}). A chave de API já
+      vem pronta.
+    </>
+  );
+}
+
+function LoginLink({ href }: { href: string }) {
+  return (
+    <Link href={href} className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors">
+      Entrar
+    </Link>
+  );
+}
+
+function LoginLinkWithPlan() {
+  const plan = useChosenPlan();
+  return <LoginLink href={plan ? `/login?plan=${plan.id}` : "/login"} />;
+}
 
 export default function RegisterPage() {
   const { register, isLoading, error } = useAuth();
@@ -91,7 +127,9 @@ export default function RegisterPage() {
             Criar Conta
           </CardTitle>
           <CardDescription className="text-zinc-400">
-            Registre-se para acessar a plataforma GTIN
+            <Suspense fallback={DEFAULT_REGISTER_DESCRIPTION}>
+              <ChosenPlanDescription />
+            </Suspense>
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -238,12 +276,9 @@ export default function RegisterPage() {
           <div className="mt-6 text-center space-y-2">
             <p className="text-sm text-zinc-400">
               Já tem uma conta?{" "}
-              <Link
-                href="/login"
-                className="text-emerald-400 hover:text-emerald-300 font-medium transition-colors"
-              >
-                Entrar
-              </Link>
+              <Suspense fallback={<LoginLink href="/login" />}>
+                <LoginLinkWithPlan />
+              </Suspense>
             </p>
             <Link
               href="/"

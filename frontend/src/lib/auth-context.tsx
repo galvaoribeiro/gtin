@@ -16,6 +16,7 @@ import {
   type UserData,
   ApiError,
 } from "./api";
+import { parseSelfServePlan } from "@/lib/marketing/constants";
 
 const IMPERSONATION_KEY = "admin_original_token";
 
@@ -34,6 +35,17 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+/**
+ * Destino depois de entrar ou criar conta: se o visitante escolheu um plano
+ * pago na landing (/register?plan=basic), vai para a cobrança com o plano
+ * pré-selecionado; senão, para o dashboard.
+ */
+function postAuthDestination(): string {
+  if (typeof window === "undefined") return "/dashboard";
+  const plan = parseSelfServePlan(new URLSearchParams(window.location.search).get("plan"));
+  return plan ? `/billing?plan=${plan}` : "/dashboard";
+}
 
 const publicRoutes = ["/login", "/register", "/", "/api", "/solucao-para-erp", "/docs", "/pricing", "/sobre", "/bulk", "/termos-de-uso", "/politica-de-privacidade", "/forgot-password", "/reset-password"];
 
@@ -82,7 +94,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       router.push("/login");
     }
     if ((pathname === "/login" || pathname === "/register") && user) {
-      router.push("/dashboard");
+      router.push(postAuthDestination());
     }
   }, [isLoading, user, pathname, router]);
 
@@ -103,7 +115,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiLogin(credentials);
       const userData = await getCurrentUser();
       setUser(userData);
-      router.push("/dashboard");
+      router.push(postAuthDestination());
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.detail || err.message);
@@ -123,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiRegister(data);
       const userData = await getCurrentUser();
       setUser(userData);
-      router.push("/dashboard");
+      router.push(postAuthDestination());
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.detail || err.message);

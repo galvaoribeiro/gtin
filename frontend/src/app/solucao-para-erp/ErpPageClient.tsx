@@ -92,11 +92,12 @@ const softwareHouseBenefits = [
 ];
 
 const registrationFields = [
-  { label: "Descrição", value: "REFRIGERANTE COCA-COLA 350ML" },
-  { label: "Marca", value: "COCA-COLA" },
-  { label: "NCM", value: "22021000" },
-  { label: "CEST", value: "03.007.00" },
-  { label: "Peso bruto", value: "0.365 kg" },
+  // Dados reais da API para o GTIN 7894900010015 (Coca-Cola lata 350 ml).
+  { label: "Descrição", value: "Refrigerante Coca Cola Lata 350ml" },
+  { label: "Marca", value: "Coca Cola" },
+  { label: "NCM", value: "2202.10.00" },
+  { label: "CEST", value: "03.010.02" },
+  { label: "Peso bruto", value: "0,360 kg" },
 ];
 
 const mailtoSales = `mailto:${CONTACT_EMAIL}?subject=Especialista%20Pesquisa%20GTIN%20-%20ERP`;
