@@ -256,27 +256,19 @@ def render(candidate: Candidate) -> tuple[str, list[tuple]]:
     kind = candidate.kind
 
     if kind == "welcome":
-        key = ctx.get("api_key")
-        blocks: list[tuple] = [("p", "Olá,")]
-        if key:
-            blocks += [
-                ("p", "Sua conta no Pesquisa GTIN está criada e a chave de API já está ativa:"),
-                ("code", key),
-                ("p", f"Para testar agora, consulte a Coca-Cola 2 L (GTIN {ONBOARDING_SAMPLE_GTIN}):"),
-                ("code", _curl(key)),
-            ]
-        else:
-            blocks += [
-                ("p", "Sua conta no Pesquisa GTIN está criada. Crie sua chave de API no painel para começar:"),
-                ("code", _curl(None)),
-            ]
-        blocks += [
-            ("p", "A resposta traz descrição, marca, NCM e CEST do produto. Pelo painel, a mesma consulta leva um clique."),
-            ("button", "Abrir o painel", _frontend("/dashboard")),
-            ("p", f"O plano Free inclui 100 consultas por mês. A documentação da API está em {_frontend('/docs')}."),
+        # Sem a chave completa e sem curl: o Outlook/Hotmail tratava a mensagem
+        # como possível phishing de credencial. A chave fica visível no painel.
+        blocks: list[tuple] = [
+            ("p", "Olá,"),
+            ("p", "Sua conta no Pesquisa GTIN está criada e a sua chave de API já está ativa no painel."),
+            ("p", f"Para ver como funciona, faça uma consulta de teste com o GTIN {ONBOARDING_SAMPLE_GTIN} "
+                  "(Coca-Cola 2 L): a resposta traz descrição, marca, NCM e CEST do produto."),
+            ("button", "Fazer minha primeira consulta", _frontend("/dashboard")),
+            ("p", f"Para integrar ao seu sistema, a documentação da API está em {_frontend('/docs')}. "
+                  "O plano Free inclui 100 consultas por mês."),
             ("p", "Ficou com dúvida? É só responder este e-mail."),
         ]
-        return "Sua chave de API do Pesquisa GTIN está pronta", blocks
+        return "Sua conta no Pesquisa GTIN está pronta", blocks
 
     if kind == "activation_d2":
         blocks = [
@@ -284,7 +276,8 @@ def render(candidate: Candidate) -> tuple[str, list[tuple]]:
             ("p", f"Sua conta está pronta. Para testar agora, abra o painel e consulte o GTIN {ONBOARDING_SAMPLE_GTIN}."),
             ("button", "Fazer a primeira consulta", _frontend("/dashboard")),
             ("p", "Pela API:"),
-            ("code", _curl(ctx.get("api_key"))),
+            ("code", _curl(None)),
+            ("p", "Sua chave está no painel, em Chave de Acesso."),
             ("p", "Se você precisa enriquecer um catálogo inteiro de uma vez, o serviço Bulk entrega um CSV em 24 a 48 horas, cobrando só os GTINs encontrados."),
             ("button", "Conhecer o Bulk", _frontend("/bulk")),
         ]
