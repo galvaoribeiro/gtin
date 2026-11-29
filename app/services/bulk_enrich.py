@@ -81,7 +81,7 @@ def parse_input(content: str) -> ParsedInput:
         raw = row[column] if column < len(row) else ""
         gtin = _digits(raw)
         if len(gtin) not in VALID_LENGTHS:
-            parsed.invalid.append(raw.strip())
+            parsed.invalid.append(raw.strip() or "(vazio)")
             continue
         if gtin in seen:
             parsed.duplicates += 1
