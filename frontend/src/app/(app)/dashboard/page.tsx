@@ -21,6 +21,7 @@ import {
 } from "recharts";
 
 import { useAuth } from "@/lib/auth-context";
+import { FirstQueryCard } from "@/components/onboarding/first-query-card";
 import {
   getUsageSummary,
   getUsageDaily,
@@ -239,6 +240,9 @@ export default function DashboardPage() {
           {user && ` • ${user.organization_name || "Sua organização"}`}
         </p>
       </div>
+
+      {/* Primeiros passos: some depois da primeira consulta com sucesso */}
+      <FirstQueryCard />
 
       {/* Cards de Resumo */}
       <div className="grid gap-4 md:grid-cols-3">

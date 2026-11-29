@@ -88,6 +88,17 @@ def _register(auth_client, email, headers=None):
     return auth_client.post("/v1/auth/register", json=payload, headers=headers or {})
 
 
+def _revoke_signup_key(auth_client, token):
+    """O cadastro já cria a chave principal; o plano Free permite 1 ativa."""
+    headers = {"Authorization": f"Bearer {token}"}
+    keys = auth_client.get("/v1/dashboard/api-keys", headers=headers).json()["items"]
+    for key in keys:
+        if key["status"] == "active":
+            assert auth_client.post(
+                f"/v1/dashboard/api-keys/{key['id']}/revoke", headers=headers
+            ).status_code == 200
+
+
 def test_register_stores_x_forwarded_for_and_hides_it_from_response(auth_client, db_session):
     response = _register(
         auth_client,
@@ -118,6 +129,7 @@ def test_create_api_key_stores_x_forwarded_for_and_hides_it_from_response(
     auth_client, db_session
 ):
     token = _register(auth_client, "chave-ip@example.com").json()["access_token"]
+    _revoke_signup_key(auth_client, token)
     response = auth_client.post(
         "/v1/dashboard/api-keys",
         json={"name": "Chave com IP"},
@@ -138,6 +150,7 @@ def test_create_api_key_stores_x_forwarded_for_and_hides_it_from_response(
 
 def test_create_api_key_without_forwarded_for_stores_client_host(auth_client, db_session):
     token = _register(auth_client, "chave-sem-xff@example.com").json()["access_token"]
+    _revoke_signup_key(auth_client, token)
     response = auth_client.post(
         "/v1/dashboard/api-keys",
         json={"name": "Chave sem XFF"},

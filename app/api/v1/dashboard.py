@@ -4,14 +4,22 @@ Endpoints de dashboard protegidos por JWT.
 Inclui consulta de GTIN para o painel administrativo.
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.db.models import HARD_MAX_BATCH_SIZE, MAX_BATCH_SIZE, User, ApiKey
 from app.api.deps import get_current_user
-from app.core.rate_limit import enforce_org_search_cooldown
+from app.core.rate_limit import enforce_org_search_cooldown, get_stored_client_ip
+from app.services.api_key_service import (
+    DEFAULT_API_KEY_NAME,
+    ONBOARDING_SAMPLE_GTIN,
+    get_active_api_key,
+    get_or_create_dashboard_api_key,
+    org_has_successful_query,
+)
 from app.core.product_search import (
     SEARCH_LIMIT,
     InvalidSearchError,
@@ -83,14 +91,71 @@ def fetch_product_by_gtin(db: Session, gtin: str) -> dict | None:
     }
 
 
-def get_user_api_key(db: Session, organization_id: int) -> ApiKey | None:
+NO_ACTIVE_KEY_DETAIL = (
+    "Todas as chaves de acesso desta organização estão revogadas. "
+    "Crie uma nova chave em Chaves de API para voltar a consultar."
+)
+
+
+def get_user_api_key(db: Session, user: User, request: Request) -> ApiKey:
     """
-    Retorna a primeira API key ativa da organização para registro de uso.
+    Chave usada para registrar o uso das consultas feitas pelo painel.
+
+    Contas que nunca tiveram chave recebem uma automaticamente. Se todas as
+    chaves foram revogadas, a consulta é bloqueada (a revogação pode ter sido
+    intencional).
     """
-    return (
-        db.query(ApiKey)
-        .filter(ApiKey.organization_id == organization_id, ApiKey.is_active == True)
-        .first()
+    api_key = get_or_create_dashboard_api_key(
+        db,
+        user.organization,
+        created_ip=get_stored_client_ip(request),
+    )
+    if api_key is None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail=NO_ACTIVE_KEY_DETAIL,
+        )
+    return api_key
+
+
+class OnboardingStatus(BaseModel):
+    """Estado dos primeiros passos exibidos no dashboard."""
+    first_query_done: bool
+    has_active_key: bool
+    sample_gtin: str
+    api_key_masked: str | None = None
+    # Chave completa só para a chave criada no cadastro e ainda nunca usada
+    # pela API: o usuário não passou pela tela de chaves e nunca a viu.
+    api_key: str | None = None
+
+
+@router.get(
+    "/onboarding",
+    response_model=OnboardingStatus,
+    summary="Primeiros passos do painel",
+    description=(
+        "Indica se a organização já fez a primeira consulta com sucesso e se tem chave ativa. "
+        "Usado para mostrar o passo 'consulte seu primeiro GTIN'. Devolve a chave completa só "
+        "quando é a chave criada no cadastro e ela ainda não foi usada pela API. Não consome cota."
+    ),
+)
+def get_onboarding_status(
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+):
+    org_id = current_user.organization_id
+    api_key = get_active_api_key(db, org_id)
+    reveal = (
+        api_key is not None
+        and api_key.name == DEFAULT_API_KEY_NAME
+        and api_key.last_used_at is None
+    )
+    return OnboardingStatus(
+        first_query_done=org_has_successful_query(db, org_id),
+        has_active_key=api_key is not None,
+        sample_gtin=ONBOARDING_SAMPLE_GTIN,
+        api_key_masked=api_key.get_masked_key() if api_key else None,
+        api_key=api_key.key if reveal else None,
     )
 
 
@@ -113,18 +178,14 @@ def get_user_api_key(db: Session, organization_id: int) -> ApiKey | None:
     }
 )
 def search_products_dashboard(
+    request: Request,
     q: str = Query(..., min_length=1, max_length=200, description="Nome do produto"),
     brand: str | None = Query(None, max_length=200, description="Marca (opcional)"),
     offset: int = Query(0, ge=0, description="Offset para paginação (múltiplos de 10, máximo 40)"),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    api_key = get_user_api_key(db, current_user.organization_id)
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Nenhuma chave de acesso ativa para esta organização. Crie ou reative uma chave de acesso para fazer a consulta.",
-        )
+    api_key = get_user_api_key(db, current_user, request)
 
     org = current_user.organization
 
@@ -181,6 +242,7 @@ def search_products_dashboard(
 )
 def get_product_by_gtin_dashboard(
     gtin: str,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -195,16 +257,9 @@ def get_product_by_gtin_dashboard(
     # Normalizar GTIN (remover caracteres não numéricos)
     normalized_gtin = normalize_gtin(gtin)
     
-    # Obter API key da organização para registro de uso
-    api_key = get_user_api_key(db, current_user.organization_id)
-    
-    # Bloquear uso se não houver API key ativa para garantir contagem
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Nenhuma chave de acesso ativa para esta organização. Crie ou reative uma chave de acesso para fazer a consulta.",
-        )
-    
+    # API key da organização para registro de uso (criada se a conta nunca teve)
+    api_key = get_user_api_key(db, current_user, request)
+
     org = current_user.organization
 
     monthly_limit = org.monthly_limit
@@ -264,6 +319,7 @@ def get_product_by_gtin_dashboard(
 )
 def get_products_batch_dashboard(
     batch_request: BatchRequest,
+    request: Request,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
@@ -282,12 +338,7 @@ def get_products_batch_dashboard(
             detail="Pelo menos um GTIN deve ser fornecido.",
         )
 
-    api_key = get_user_api_key(db, current_user.organization_id)
-    if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Nenhuma chave de acesso ativa para esta organização. Crie ou reative uma chave de acesso para fazer a consulta.",
-        )
+    api_key = get_user_api_key(db, current_user, request)
 
     org = current_user.organization
 

@@ -598,6 +598,46 @@ export async function fetchGtinDashboard(gtin: string): Promise<Product> {
 export const fetchGtin = fetchGtinDashboard;
 
 // =============================================================================
+// Primeiros passos (dashboard)
+// =============================================================================
+
+export interface OnboardingStatus {
+  first_query_done: boolean;
+  has_active_key: boolean;
+  sample_gtin: string;
+  api_key_masked: string | null;
+  /** Só vem preenchida para a chave criada no cadastro e ainda não usada pela API. */
+  api_key: string | null;
+}
+
+/**
+ * Estado do passo "consulte seu primeiro GTIN". Não consome cota.
+ */
+export async function getOnboardingStatus(): Promise<OnboardingStatus> {
+  const url = `${API_BASE_URL}/v1/dashboard/onboarding`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: getJwtAuthHeaders(),
+  });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthToken();
+      throw new ApiError("Sessão expirada", 401);
+    }
+    let detail: string | undefined;
+    try {
+      detail = (await response.json()).detail;
+    } catch {
+      // Ignora corpo inválido
+    }
+    throw new ApiError(`Erro ao carregar primeiros passos: ${response.status}`, response.status, detail);
+  }
+
+  return response.json();
+}
+
+// =============================================================================
 // Dashboard GTIN Batch Endpoint (usa JWT)
 // =============================================================================
 
