@@ -25,6 +25,13 @@ import {
 const PUBLIC_API_BASE_URL =
   process.env.NEXT_PUBLIC_API_BASE_URL || "https://api.pesquisagtin.com.br";
 
+/** 0301001 -> 03.010.01 (formato do Convênio ICMS 142/18). */
+function formatCest(cest: string): string {
+  const digits = cest.replace(/\D/g, "");
+  if (digits.length !== 7) return cest;
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+}
+
 function CopyButton({ value, label }: { value: string; label: string }) {
   const [copied, setCopied] = useState(false);
 
@@ -157,7 +164,7 @@ export function FirstQueryCard() {
                 <div>
                   <dt className="text-zinc-500">CEST</dt>
                   <dd className="font-mono">
-                    {product.cest.length > 0 ? product.cest.join(", ") : "—"}
+                    {product.cest.length > 0 ? product.cest.map(formatCest).join(", ") : "—"}
                   </dd>
                 </div>
                 <div>
