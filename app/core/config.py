@@ -62,6 +62,23 @@ class Settings:
     SMTP_USE_TLS: bool = os.getenv("SMTP_USE_TLS", "true").lower() in ("true", "1", "yes")
     SMTP_USE_SSL: bool = os.getenv("SMTP_USE_SSL", "false").lower() in ("true", "1", "yes")
 
+    # E-mails de ciclo de vida (ação 3). Tudo desligado por padrão.
+    # Só envia de verdade com EMAIL_LIFECYCLE_ENABLED=true.
+    EMAIL_LIFECYCLE_ENABLED: bool = os.getenv("EMAIL_LIFECYCLE_ENABLED", "false").lower() in ("true", "1", "yes")
+    # Boas-vindas e dias 2/7 só para contas criadas a partir desta data (AAAA-MM-DD).
+    # Evita disparar para toda a base antiga ao ligar o job.
+    EMAIL_LIFECYCLE_START: str = os.getenv("EMAIL_LIFECYCLE_START", "").strip()
+    # Organizações que nunca recebem estes e-mails (ids separados por vírgula).
+    EMAIL_EXCLUDED_ORG_IDS: str = os.getenv("EMAIL_EXCLUDED_ORG_IDS", "").strip()
+    # Fora de produção, só estes destinatários recebem (e-mails ou @dominio, por vírgula).
+    EMAIL_ALLOWED_RECIPIENTS: str = os.getenv("EMAIL_ALLOWED_RECIPIENTS", "").strip()
+    EMAIL_REPLY_TO: str = os.getenv("EMAIL_REPLY_TO", "contato@pesquisagtin.com.br").strip()
+    EMAIL_MAX_PER_RUN: int = int(os.getenv("EMAIL_MAX_PER_RUN", "50"))
+    # Segredo dos links de descadastro (padrão: JWT_SECRET_KEY). Job e API precisam do mesmo valor.
+    EMAIL_UNSUBSCRIBE_SECRET: str = os.getenv("EMAIL_UNSUBSCRIBE_SECRET", "").strip()
+    # URL pública da API, usada nos links de descadastro e no curl dos e-mails.
+    API_PUBLIC_BASE_URL: str = os.getenv("API_PUBLIC_BASE_URL", "https://api.pesquisagtin.com.br").rstrip("/")
+
 
 settings = Settings()
 
