@@ -73,6 +73,9 @@ class Settings:
     EMAIL_EXCLUDED_ORG_IDS: str = os.getenv("EMAIL_EXCLUDED_ORG_IDS", "").strip()
     # Fora de produção, só estes destinatários recebem (e-mails ou @dominio, por vírgula).
     EMAIL_ALLOWED_RECIPIENTS: str = os.getenv("EMAIL_ALLOWED_RECIPIENTS", "").strip()
+    # Em produção, a allowlist acima deixa de valer nesta data (AAAA-MM-DD, meia-noite BRT):
+    # serve para um teste controlado com liberação geral agendada.
+    EMAIL_ALLOWED_RECIPIENTS_UNTIL: str = os.getenv("EMAIL_ALLOWED_RECIPIENTS_UNTIL", "").strip()
     EMAIL_REPLY_TO: str = os.getenv("EMAIL_REPLY_TO", "contato@pesquisagtin.com.br").strip()
     EMAIL_MAX_PER_RUN: int = int(os.getenv("EMAIL_MAX_PER_RUN", "50"))
     # Segredo dos links de descadastro (padrão: JWT_SECRET_KEY). Job e API precisam do mesmo valor.
