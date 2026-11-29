@@ -118,7 +118,7 @@ export default function BulkPage() {
             </FadeIn>
             <FadeIn delay={0.2}>
               <p className="text-lg md:text-xl text-yellow-700 font-semibold leading-relaxed max-w-5xl text-left ">
-                Envie sua lista de GTINs e receba NCM, CEST, marca, descrição, peso, origem e datas padronizadas.
+                Envie sua lista de GTINs e receba NCM, CEST, marca, descrição, peso e origem, padronizados.
               </p>
               <p className="text-base md:text-lg text-muted-foreground leading-relaxed max-w-5xl text-left mt-8">
               Precisa consultar um grande número de produtos de uma só vez, sem precisar digitar cada código de barras individualmente em nosso mecanismo de busca? Utilize nosso serviço de Busca em Massa para enviar uma lista de códigos GTIN. Nós os encontraremos em nosso banco de dados e forneceremos informações detalhadas sobre os produtos, tudo apresentado em um formato CSV limpo, claro e fácil de ler, em até 24 a 48 horas.

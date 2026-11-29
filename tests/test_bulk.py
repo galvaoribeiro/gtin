@@ -24,12 +24,12 @@ spec.loader.exec_module(bulk_enrich)
     "gtins,total_cents",
     [
         (0, 0),
-        (1, 25),
-        (1_000, 25_000),
-        (1_001, 25_015),
-        (10_000, 160_000),
-        (50_000, 360_000),
-        (100_000, 460_000),
+        (1, 15),
+        (1_000, 15_000),
+        (1_001, 15_010),
+        (10_000, 105_000),
+        (50_000, 305_000),
+        (100_000, 405_000),
     ],
 )
 def test_quote_is_progressive(gtins, total_cents):
@@ -101,7 +101,7 @@ def test_enrich_writes_excel_friendly_csv_and_quote(products_engine, tmp_path):
     assert summary["encontrados"] == 1
     assert summary["nao_encontrados"] == 1
     assert summary["duplicados"] == 1
-    assert summary["orcamento"].total_cents == 25
+    assert summary["orcamento"].total_cents == 15
 
     raw = saida.read_bytes()
     assert raw.startswith("﻿".encode("utf-8"))

@@ -9,8 +9,8 @@
 export type BulkBand = { upTo: number; unitCents: number };
 
 export const BULK_BANDS: BulkBand[] = [
-  { upTo: 1_000, unitCents: 25 },
-  { upTo: 10_000, unitCents: 15 },
+  { upTo: 1_000, unitCents: 15 },
+  { upTo: 10_000, unitCents: 10 },
   { upTo: 50_000, unitCents: 5 },
   { upTo: 100_000, unitCents: 2 },
 ];

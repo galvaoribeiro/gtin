@@ -15,8 +15,8 @@ from dataclasses import dataclass
 
 # (até quantos GTINs, preço por GTIN em centavos)
 BULK_BANDS: list[tuple[int, int]] = [
-    (1_000, 25),
-    (10_000, 15),
+    (1_000, 15),
+    (10_000, 10),
     (50_000, 5),
     (100_000, 2),
 ]
