@@ -22,6 +22,8 @@ from app.api.v1.billing import router as billing_router
 from app.api.v1.admin import router as admin_router
 from app.api.v1.admin_monitoring import router as admin_monitoring_router
 from app.api.v1.admin_signups import router as admin_signups_router
+from app.api.v1.emails import router as emails_router
+from app.api.v1.admin_bulk import router as admin_bulk_router
 from app.core.config import settings
 
 
@@ -555,6 +557,13 @@ if settings.ENVIRONMENT == "development":
         "http://127.0.0.1:3000",
     ])
 
+# Origens extras (ex.: site de staging no Railway), separadas por vírgula.
+cors_origins.extend(
+    origin.strip().rstrip("/")
+    for origin in os.getenv("CORS_EXTRA_ORIGINS", "").split(",")
+    if origin.strip()
+)
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=cors_origins,
@@ -626,4 +635,6 @@ app.include_router(billing_router)
 app.include_router(admin_router)
 app.include_router(admin_monitoring_router)
 app.include_router(admin_signups_router)
+app.include_router(emails_router)
+app.include_router(admin_bulk_router)
 

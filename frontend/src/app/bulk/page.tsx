@@ -1,5 +1,6 @@
 "use client";
 
+import * as React from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -18,6 +19,14 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { LandingNavbar } from "@/components/landing-page/LandingNavbar";
 import { FadeIn } from "@/components/landing-page/components/ui/fade-in";
+import {
+  BULK_BANDS,
+  BULK_SELF_SERVICE_MAX,
+  bandLabel,
+  bulkQuoteCents,
+  formatBrl,
+  formatInt,
+} from "@/lib/marketing/bulk-pricing";
 
 const productFields = [
   { label: "GTIN", desc: "Código normalizado" },
@@ -34,17 +43,61 @@ const steps = [
   { title: "Envie sua lista", desc: "Envie, por e-mail, sua planilha CSV com a coluna gtin.", icon: UploadCloud },
   { title: "Orçamento", desc: "Enviamos o orçamento e link para pagamento com base nos GTINS encontrados.", icon: ShieldCheck },
   
-  { title: "Enriquecemos os dados", desc: "NCM, CEST, marca, peso, datas, URL da imagem.", icon: Database },
+  { title: "Enriquecemos os dados", desc: "Descrição, marca, NCM, CEST, peso e origem.", icon: Database },
   
   { title: "Entrega combinada", desc: "Você recebe o CSV formatado, após a confirmação do pagamento.", icon: FileSpreadsheet },
 ];
 
-const tiers = [
-  { name: "Starter", price: "R$ 0,30", range: "1–999 GTINs", note: "Preço por GTIN" },
-  { name: "Pro", price: "R$ 0,25", range: "1.000–9.999 GTINs", note: "Preço por GTIN" },
-  { name: "Advanced", price: "R$ 0,20", range: "10.000–99.999 GTINs", note: "Preço por GTIN" },
-  { name: "Enterprise", price: "R$ 0,15", range: "100.000+ GTINs", note: "Preço por GTIN" },
-];
+const tiers = BULK_BANDS.map((band, index) => ({
+  name: bandLabel(index),
+  price: formatBrl(band.unitCents),
+  note: index === 0 ? "Preço por GTIN encontrado" : "Preço por GTIN encontrado nesta faixa",
+}));
+
+function BulkCalculator() {
+  const [raw, setRaw] = React.useState("5000");
+  const gtins = Math.max(parseInt(raw.replace(/\D/g, ""), 10) || 0, 0);
+  const { totalCents, customQuote } = bulkQuoteCents(gtins);
+
+  return (
+    <Card className="max-w-xl mx-auto mt-10 border-primary/30">
+      <CardHeader>
+        <CardTitle className="text-xl text-primary">Calcule seu orçamento</CardTitle>
+        <CardDescription>
+          Informe quantos GTINs devem ser encontrados. Você só paga pelos encontrados.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <label className="block text-sm font-medium text-primary" htmlFor="bulk-gtins">
+          Quantidade de GTINs
+        </label>
+        <input
+          id="bulk-gtins"
+          inputMode="numeric"
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
+          className="w-full h-12 px-4 rounded-xl border border-primary/20 bg-white focus:outline-none focus:ring-2 focus:ring-primary/20"
+        />
+        {customQuote ? (
+          <p className="text-sm text-muted-foreground">
+            Acima de {formatInt(BULK_SELF_SERVICE_MAX)} GTINs o orçamento é sob consulta.{" "}
+            <a href="#contato" className="underline">Fale com a gente</a>.
+          </p>
+        ) : (
+          <div className="rounded-xl bg-primary/5 p-4">
+            <p className="text-sm text-muted-foreground">Total estimado</p>
+            <p className="text-3xl font-bold text-primary">{formatBrl(totalCents)}</p>
+            {gtins > 0 && (
+              <p className="text-sm text-muted-foreground">
+                Média de {formatBrl(totalCents / gtins)} por GTIN para {formatInt(gtins)} GTINs.
+              </p>
+            )}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 const mailtoHref = "mailto:contato@pesquisagtin.com.br?subject=Consulta%20Bulk%20GTIN&body=Oi!%20Quero%20consultar%20GTINs%20em%20lote.";
 const whatsappHref = "https://wa.me/5500000000000?text=Quero%20consultar%20GTINs%20em%20lote"; // ajuste o número se desejar
@@ -65,7 +118,7 @@ export default function BulkPage() {
             </FadeIn>
             <FadeIn delay={0.2}>
               <p className="text-lg md:text-xl text-yellow-700 font-semibold leading-relaxed max-w-5xl text-left ">
-                Envie sua lista de GTINs e receba NCM, CEST, marca, descrição, peso, origem e datas padronizadas.
+                Envie sua lista de GTINs e receba NCM, CEST, marca, descrição, peso e origem, padronizados.
               </p>
               <p className="text-base md:text-lg text-muted-foreground leading-relaxed max-w-5xl text-left mt-8">
               Precisa consultar um grande número de produtos de uma só vez, sem precisar digitar cada código de barras individualmente em nosso mecanismo de busca? Utilize nosso serviço de Busca em Massa para enviar uma lista de códigos GTIN. Nós os encontraremos em nosso banco de dados e forneceremos informações detalhadas sobre os produtos, tudo apresentado em um formato CSV limpo, claro e fácil de ler, em até 24 a 48 horas.
@@ -147,18 +200,16 @@ export default function BulkPage() {
           <div className="max-w-6xl mx-auto mt-2 p-4 rounded-xl bg-white/70 border border-border/60 text-sm text-muted-foreground">
           Uma entrada de pesquisa é considerada bem-sucedida se algum dado for retornado para esse item.
           </div>
-          <div className="max-w-6xl mx-auto mt-2 p-4 rounded-xl bg-white/70 border border-border/60 text-sm text-muted-foreground">
-          As imagens dos produtos são fornecidas como links (URLs) para as fontes online onde a imagem está localizada, que são fornecidas pelos donos da marca. Não armazenamos nenhuma imagem.
-          </div>
 
 
         </section>
 
         <section id="pricing" className="px-6 py-16 md:py-20">
           <div className="max-w-5xl mx-auto text-center space-y-3 mb-10">
-            <h2 className="text-3xl font-semibold text-primary">Começe sua consulta em lote, hoje!</h2>
+            <h2 className="text-3xl font-semibold text-primary">Comece sua consulta em lote hoje</h2>
             <p className="text-muted-foreground">
-              Cobramos por GTIN processado dentro de cada faixa. Prazo e forma de entrega combinados no contato.
+              Você paga só pelos GTINs encontrados, em faixas progressivas: cada preço vale para os GTINs
+              dentro da sua faixa, como no imposto de renda. Pedir mais nunca sai mais caro por GTIN.
             </p>
           </div>
 
@@ -168,7 +219,6 @@ export default function BulkPage() {
                 <Card className="h-full border-border/70 shadow-sm">
                   <CardHeader>
                     <CardTitle className="text-xl text-primary">{tier.name}</CardTitle>
-                    <CardDescription>{tier.range}</CardDescription>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <div className="text-3xl font-bold text-primary leading-tight">
@@ -178,7 +228,7 @@ export default function BulkPage() {
                     <p className="text-sm text-muted-foreground">{tier.note}</p>
                     <Button asChild variant="outline" className="w-full rounded-full">
                       <a href="#contato">
-                        Falar sobre {tier.name}
+                        Pedir orçamento
                       </a>
                     </Button>
                   </CardContent>
@@ -187,8 +237,10 @@ export default function BulkPage() {
             ))}
           </div>
 
+          <BulkCalculator />
+
           <div className="max-w-4xl mx-auto mt-6 text-center text-sm text-muted-foreground">
-            Só cobramos pelos GTINs da faixa selecionada. Para volumes muito grandes, podemos combinar condições adicionais.
+            Acima de {formatInt(BULK_SELF_SERVICE_MAX)} GTINs, o orçamento é sob consulta.
           </div>
         </section>
 

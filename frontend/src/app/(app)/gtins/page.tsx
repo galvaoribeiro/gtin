@@ -31,6 +31,7 @@ import {
   type Product,
   type BatchResponse,
 } from "@/lib/api";
+import { QuotaExhaustedNotice, isMonthlyQuotaError } from "@/components/upsell/bulk-notices";
 
 // Teto técnico da API; o limite real vem do plano da organização.
 const MAX_BATCH_SIZE = 100;
@@ -119,6 +120,7 @@ export default function GtinsPage() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [quotaExhausted, setQuotaExhausted] = useState(false);
 
   // Batch state
   const [batchInput, setBatchInput] = useState("");
@@ -155,6 +157,7 @@ export default function GtinsPage() {
     setNotFound(false);
     setResult(null);
     setError(null);
+    setQuotaExhausted(false);
 
     try {
       const product = await fetchGtinDashboard(gtin.trim());
@@ -167,6 +170,7 @@ export default function GtinsPage() {
           setNotFound(true);
         } else {
           setError(err.detail || err.message);
+          setQuotaExhausted(isMonthlyQuotaError(err.status, err.detail));
         }
       } else {
         setError("Ocorreu um erro inesperado. Tente novamente.");
@@ -189,6 +193,7 @@ export default function GtinsPage() {
     setIsBatchLoading(true);
     setBatchResult(null);
     setBatchError(null);
+    setQuotaExhausted(false);
 
     try {
       const response = await fetchGtinBatchDashboard(parsedGtins);
@@ -199,6 +204,7 @@ export default function GtinsPage() {
           router.push("/login");
         } else {
           setBatchError(err.detail || err.message);
+          setQuotaExhausted(isMonthlyQuotaError(err.status, err.detail));
         }
       } else {
         setBatchError("Ocorreu um erro inesperado. Tente novamente.");
@@ -356,6 +362,8 @@ export default function GtinsPage() {
             </Card>
           )}
 
+          {error && quotaExhausted && <QuotaExhaustedNotice source="gtin_single" />}
+
           {notFound && (
             <Card className="border-amber-200 bg-amber-50 dark:border-amber-800 dark:bg-amber-950">
               <CardContent className="pt-6">
@@ -483,6 +491,8 @@ export default function GtinsPage() {
               </CardContent>
             </Card>
           )}
+
+          {batchError && quotaExhausted && <QuotaExhaustedNotice source="gtin_batch" />}
 
           {batchResult && (
             <Card>

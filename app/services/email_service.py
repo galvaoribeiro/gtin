@@ -91,19 +91,39 @@ def send_password_reset_email(to_email: str, reset_link: str) -> None:
     msg = _build_reset_email(to_email, reset_link)
 
     try:
-        if settings.SMTP_USE_SSL:
-            server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
-        else:
-            server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
-            if settings.SMTP_USE_TLS:
-                server.starttls()
-
-        if settings.SMTP_USERNAME:
-            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
-
-        server.send_message(msg)
-        server.quit()
+        send_message(msg)
         logger.info("E-mail de reset enviado para %s", to_email)
     except smtplib.SMTPException:
         logger.exception("Falha ao enviar e-mail de reset para %s", to_email)
         raise
+
+
+def send_message(msg: EmailMessage) -> None:
+    """
+    Envia uma mensagem pronta pelo SMTP configurado.
+
+    Raises:
+        RuntimeError: se SMTP não estiver configurado.
+        smtplib.SMTPException: em caso de falha no envio.
+    """
+    if not settings.SMTP_HOST:
+        raise RuntimeError(
+            "SMTP não configurado. Defina SMTP_HOST, SMTP_USERNAME e SMTP_PASSWORD."
+        )
+
+    if settings.SMTP_USE_SSL:
+        server = smtplib.SMTP_SSL(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
+    else:
+        server = smtplib.SMTP(settings.SMTP_HOST, settings.SMTP_PORT, timeout=15)
+        if settings.SMTP_USE_TLS:
+            server.starttls()
+
+    try:
+        if settings.SMTP_USERNAME:
+            server.login(settings.SMTP_USERNAME, settings.SMTP_PASSWORD)
+        server.send_message(msg)
+    finally:
+        try:
+            server.quit()
+        except smtplib.SMTPException:
+            pass

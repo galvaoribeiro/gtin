@@ -1,10 +1,9 @@
-"\"GTIN\";\"TPGTIN\";\"MARCA\";\"DESCRICAO\";\"ORIGEM\";\"NCM\";\"CEST\";\"PESOB\";\"UNIDPESOB\""
-"\"7898738300263\";\"13\";\"DuSolo\";\"DuSolo Alho Frito 500g\";\"Brasil\";\"07032090\";\"{}\";\"500.000\";\"GRM\""
-"\"7898738300294\";\"13\";\"DuSolo\";\"DuSolo Bicarbonato de Sodio 500g\";\"Brasil\";\"28363000\";\"{2806300}\";\"500.000\";\"GRM\""
-"\"7898738300324\";\"13\";\"DuSolo\";\"DuSolo Cravo da India 500g\";\"Brasil\";\"09071000\";\"{}\";\"500.000\";\"GRM\""
-"\"7898738300379\";\"13\";\"DuSolo\";\"DuSolo Curry 500g\";\"Brasil\";\"09109900\";\"{}\";\"500.000\";\"GRM\""
-"\"7899902960979\";\"13\";\"HIMAFLEX\";\"MANGUEIRA JARDIM SUPER FLEXIVEL LARANJA 1 2 quot X 3 00 X 300 M\";\"Brasil\";\"39173900\";\"{}\";\"0.097\";\"KGM\""
-"\"7899902960986\";\"13\";\"HIMAFLEX\";\"MANGUEIRA JARDIM SUPER FLEXIVEL LARANJA 1 2 quot X 3 00 X 300 M\";\"Brasil\";\"39173900\";\"{}\";\"0.475\";\"KGM\""
-"\"7898603962107\";\"13\";\"Mundial LUX\";\"LAMPADA LED MR11 GU10 3W 4.000K BIVOLT\";\"Brazil\";\"85395000\";\"{}\";\"35.000\";\"GRM\""
-"\"7896513080317\";\"13\";\"SCHUCK LIMAO\";\"REFRIGERANTE DE FRUTA SCHUCK LIMAO\";\"Brasil\";\"22021000\";\"{0301001}\";\"2.153\";\"KGM\""
-"\"7897395002190\";\"13\";\"Tik Tok\";\"REFRIGERANTE TIK TOK COLA ZERO ACUCAR LATA 269 MILILITROS PACOTE COM 12 UNIDADES\";\"Brasil\";\"22021000\";\"{0301002}\";\"3.450\";\"KGM\""
+﻿gtin;encontrado;descricao;marca;ncm;cest;origem;peso_bruto;unidade_peso;tipo_gtin
+7894900011517;sim;Refrigerante Coca Cola Garrafa 2l;Coca Cola;2202.10.00;0301001;Brasil;2,050;KGM;13
+7894900010015;sim;Refrigerante Coca Cola Lata 350ml;Coca Cola;2202.10.00;0301002;Brasil;0,360;KGM;13
+7891910000197;sim;Açúcar Refinado 1kg;União;1701.99.00;1709900;Brasil;1,000;KGM;13
+7898738300263;sim;DuSolo Alho Frito 500g;DuSolo;0703.20.90;;Brasil;500,000;GRM;13
+7898738300294;sim;DuSolo Bicarbonato de Sódio 500g;DuSolo;2836.30.00;2806300;Brasil;500,000;GRM;13
+7898738300379;sim;DuSolo Curry 500g;DuSolo;0910.99.00;;Brasil;500,000;GRM;13
+7898738300409;sim;DuSolo Louro em Pó 500g;DuSolo;0910.99.00;;Brasil;500,000;GRM;13
+7891000100103;não;;;;;;;;

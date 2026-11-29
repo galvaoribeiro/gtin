@@ -16,6 +16,7 @@ import {
   type UserData,
   ApiError,
 } from "./api";
+import { parseSelfServePlan } from "@/lib/marketing/constants";
 
 const IMPERSONATION_KEY = "admin_original_token";
 
@@ -34,6 +35,22 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+/**
+ * Destino depois de entrar ou criar conta: se o visitante escolheu um plano
+ * pago na landing (/register?plan=basic), vai para a cobrança com o plano
+ * pré-selecionado; senão, para o dashboard.
+ */
+function postAuthDestination(): string {
+  if (typeof window === "undefined") return "/dashboard";
+  const plan = parseSelfServePlan(new URLSearchParams(window.location.search).get("plan"));
+  return plan ? `/billing?plan=${plan}` : "/dashboard";
+}
+
+/** Sessão expirada de verdade (401). Outros erros não devem deslogar. */
+function isSessionExpired(err: unknown): boolean {
+  return err instanceof ApiError && err.status === 401;
+}
 
 const publicRoutes = ["/login", "/register", "/", "/api", "/solucao-para-erp", "/docs", "/pricing", "/sobre", "/bulk", "/termos-de-uso", "/politica-de-privacidade", "/forgot-password", "/reset-password"];
 
@@ -57,11 +74,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       try {
         if (isAuthenticated()) {
           try {
-            const userData = await getCurrentUser();
-            setUser(userData);
-          } catch {
-            clearAuthToken();
-            setUser(null);
+            setUser(await getCurrentUser());
+          } catch (err) {
+            if (isSessionExpired(err)) {
+              clearAuthToken();
+              setUser(null);
+            } else {
+              // Falha de rede ou requisição cancelada: não derruba a sessão;
+              // tenta mais uma vez antes de desistir.
+              await new Promise((resolve) => setTimeout(resolve, 1500));
+              try {
+                setUser(await getCurrentUser());
+              } catch (retryErr) {
+                if (isSessionExpired(retryErr)) clearAuthToken();
+                setUser(null);
+              }
+            }
           }
         }
       } finally {
@@ -82,7 +110,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       router.push("/login");
     }
     if ((pathname === "/login" || pathname === "/register") && user) {
-      router.push("/dashboard");
+      router.push(postAuthDestination());
     }
   }, [isLoading, user, pathname, router]);
 
@@ -90,9 +118,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const userData = await getCurrentUser();
       setUser(userData);
-    } catch {
-      clearAuthToken();
-      setUser(null);
+    } catch (err) {
+      // Só encerra a sessão se ela expirou de fato. Erro de rede ou uma
+      // requisição cancelada (ex.: trocar de página no meio) mantém o login.
+      if (isSessionExpired(err)) {
+        clearAuthToken();
+        setUser(null);
+      }
     }
   };
 
@@ -103,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiLogin(credentials);
       const userData = await getCurrentUser();
       setUser(userData);
-      router.push("/dashboard");
+      router.push(postAuthDestination());
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.detail || err.message);
@@ -123,7 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiRegister(data);
       const userData = await getCurrentUser();
       setUser(userData);
-      router.push("/dashboard");
+      router.push(postAuthDestination());
     } catch (err) {
       if (err instanceof ApiError) {
         setError(err.detail || err.message);

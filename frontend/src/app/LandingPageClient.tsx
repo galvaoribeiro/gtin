@@ -135,12 +135,12 @@ export default function LandingPageClient() {
                 Validação de GTIN para Reforma Tributária
                 </Badge>
             </FadeIn>
-            <h1 className="text-4xl md:text-5xl lg:text-6xl font-semibold leading-tight tracking-tight text-primary min-h-[3.6em] md:min-h-[2.4em]">
-              <Typewriter text="A fonte essencial de dados fiscais e cadastrais por GTIN" delay={40} />
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-semibold leading-tight tracking-tight text-primary">
+              NCM e CEST corretos direto no cadastro do seu ERP
             </h1>
             <FadeIn delay={0.2}>
                 <p className="text-lg md:text-xl text-muted-foreground leading-relaxed max-w-xxl">
-                Consulte dados de produtos pelo código de barras: descrição, marca, NCM, CEST e muito mais.
+                Informe o código de barras e receba descrição, marca, NCM e CEST de mais de 30 milhões de produtos, pela API ou pelo painel.
                 </p>
             </FadeIn>
             
@@ -290,8 +290,8 @@ export default function LandingPageClient() {
             <p className="text-white/60 text-sm uppercase tracking-wider font-medium">Produtos Cadastrados</p>
           </FadeIn>
           <FadeIn delay={0.2} className="space-y-2">
-            <div className="text-5xl md:text-6xl font-bold text-emerald-400 font-mono tracking-tight">+5MIL</div>
-            <p className="text-white/60 text-sm uppercase tracking-wider font-medium">Consultas por mês</p>
+            <div className="text-5xl md:text-6xl font-bold text-emerald-400 font-mono tracking-tight">+250</div>
+            <p className="text-white/60 text-sm uppercase tracking-wider font-medium">Empresas e desenvolvedores cadastrados</p>
           </FadeIn>
           <FadeIn delay={0.3} className="space-y-2">
             <div className="text-5xl md:text-6xl font-bold text-emerald-400 font-mono tracking-tight">24h</div>
@@ -311,6 +311,49 @@ export default function LandingPageClient() {
             A PESQUISA GTIN centraliza dados cadastrais e fiscais em um único lugar para seu time 
             consultar com rapidez e confiança — sem planilhas e sem processos manuais.
           </p>
+        </div>
+      </section>
+
+      {/* Por que confiar no dado */}
+      <section id="qualidade-do-dado" className="py-24 px-6">
+        <div className="max-w-5xl mx-auto grid gap-10 md:grid-cols-2 md:items-center">
+          <div className="space-y-4">
+            <h2 className="text-3xl md:text-4xl font-semibold text-primary">
+              Por que confiar no dado
+            </h2>
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              O CEST decide se o produto entra na substituição tributária e em qual item. Um código
+              parecido, mas errado, passa despercebido no cadastro e só aparece na apuração.
+            </p>
+            <p className="text-lg text-muted-foreground leading-relaxed">
+              Por isso a resposta traz o NCM e a lista de CEST de cada produto, prontos para o
+              cadastro do seu ERP, em vez de uma sugestão genérica pela categoria.
+            </p>
+          </div>
+          <Card className="border-border/60 shadow-sm">
+            <CardContent className="p-6 space-y-4">
+              <div>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">Exemplo real da base</p>
+                <p className="mt-1 font-semibold text-primary">Refrigerante Coca Cola Garrafa 2 L</p>
+                <p className="font-mono text-sm text-muted-foreground">GTIN 7894900011517</p>
+              </div>
+              <dl className="grid grid-cols-2 gap-4 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">NCM</dt>
+                  <dd className="font-mono text-primary">2202.10.00</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">CEST</dt>
+                  <dd className="font-mono text-primary">03.010.01</dd>
+                  <dd className="text-xs text-muted-foreground">grupo dos refrigerantes</dd>
+                </div>
+              </dl>
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+                Erro comum: cadastrar esse produto com o CEST 03.007.00, do grupo das águas, que não
+                abrange refrigerantes.
+              </div>
+            </CardContent>
+          </Card>
         </div>
       </section>
 

@@ -32,9 +32,12 @@ export function Typewriter({ text, delay = 50, className = "", startOnView = tru
     ? "block whitespace-pre min-h-[1em]"
     : "inline";
 
+  // O texto completo vai no HTML (sr-only) para buscadores e leitores de tela;
+  // a animação de digitação fica só na parte visual (aria-hidden).
   return (
     <span ref={ref} className={`${layoutClass} ${className}`.trim()}>
-      {currentText}
+      <span className="sr-only">{text}</span>
+      <span aria-hidden="true">{currentText}</span>
     </span>
   );
 }

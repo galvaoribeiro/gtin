@@ -1,6 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useState } from "react";
+import { parseSelfServePlan } from "@/lib/marketing/constants";
+import { CancelExitBulkNotice } from "@/components/upsell/bulk-notices";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -120,6 +122,12 @@ export default function BillingPage() {
   const [error, setError] = useState<string | null>(null);
   const [billingData, setBillingData] = useState<any>(null);
   const [processingPlan, setProcessingPlan] = useState<string | null>(null);
+  // Plano escolhido na landing antes do cadastro (/billing?plan=starter).
+  const [chosenPlan, setChosenPlan] = useState<string | null>(null);
+
+  useEffect(() => {
+    setChosenPlan(parseSelfServePlan(new URLSearchParams(window.location.search).get("plan")));
+  }, []);
 
   // Carregar dados de billing
   useEffect(() => {
@@ -235,6 +243,11 @@ export default function BillingPage() {
   const invoices = billingData?.invoices || [];
   const paymentMethods = billingData?.payment_methods || [];
   const hasPrivatePlan = PRIVATE_PLANS.includes(subscription?.plan);
+  const chosenPlanInfo = PLANS.find((plan) => plan.id === chosenPlan);
+  const showChosenPlan =
+    !!chosenPlanInfo &&
+    !hasPrivatePlan &&
+    !(hasPaidSubscriptionStatus(subscription) && subscription?.plan === chosenPlanInfo.id);
 
   return (
     <div className="space-y-6">
@@ -317,6 +330,31 @@ export default function BillingPage() {
           )}
         </CardContent>
       </Card>
+
+      {subscription?.cancel_at_period_end && <CancelExitBulkNotice />}
+
+      {showChosenPlan && chosenPlanInfo && (
+        <Card className="border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950">
+          <CardHeader>
+            <CardTitle>Plano escolhido: {chosenPlanInfo.name}</CardTitle>
+            <CardDescription>
+              {formatCurrency(chosenPlanInfo.price)}/mês, {chosenPlanInfo.features[0]}. O pagamento é
+              feito no Stripe; você pode cancelar quando quiser.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap gap-3">
+            <Button
+              onClick={() => handleUpgradePlan(chosenPlanInfo.id)}
+              disabled={processingPlan === chosenPlanInfo.id}
+            >
+              {processingPlan === chosenPlanInfo.id ? "Abrindo pagamento..." : "Ir para o pagamento"}
+            </Button>
+            <Button variant="outline" onClick={() => setChosenPlan(null)}>
+              Continuar no Free por enquanto
+            </Button>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Planos Disponíveis */}
       <div>

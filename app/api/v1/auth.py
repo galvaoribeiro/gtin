@@ -23,6 +23,8 @@ from app.core.config import settings
 from app.core.rate_limit import get_stored_client_ip
 from app.api.deps import get_current_user, oauth2_scheme
 from app.services.email_service import send_password_reset_email
+from app.services.api_key_service import issue_api_key
+from app.services.lifecycle_emails import excluded_org_ids
 
 logger = logging.getLogger(__name__)
 
@@ -144,14 +146,20 @@ def register(
     db.flush()  # Para obter o ID da organização
     
     # Criar usuário (IP só neste momento; lookups não gravam IP)
+    signup_ip = get_stored_client_ip(request)
     user = User(
         email=data.email,
         hashed_password=get_password_hash(data.password),
         organization_id=organization.id,
         is_active=True,
-        signup_ip=get_stored_client_ip(request),
+        signup_ip=signup_ip,
     )
     db.add(user)
+
+    # Chave de API criada junto com a conta: sem ela o painel não consulta,
+    # e 41% das contas nunca chegavam a criar a chave manualmente.
+    issue_api_key(db, organization.id, created_ip=signup_ip)
+
     db.commit()
     db.refresh(user)
     
@@ -209,6 +217,7 @@ def get_me(
         impersonated=impersonated,
         actor_user_id=actor_user_id,
         actor_email=actor_email,
+        show_upgrade_notices=current_user.organization_id not in excluded_org_ids(),
     )
 
 

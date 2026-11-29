@@ -117,6 +117,8 @@ export interface UserData {
   impersonated?: boolean;
   actor_user_id?: number | null;
   actor_email?: string | null;
+  /** False para organizações que não devem ver ofertas no painel. */
+  show_upgrade_notices?: boolean;
 }
 
 /**
@@ -596,6 +598,46 @@ export async function fetchGtinDashboard(gtin: string): Promise<Product> {
 
 // Alias para compatibilidade - agora usa endpoint de dashboard
 export const fetchGtin = fetchGtinDashboard;
+
+// =============================================================================
+// Primeiros passos (dashboard)
+// =============================================================================
+
+export interface OnboardingStatus {
+  first_query_done: boolean;
+  has_active_key: boolean;
+  sample_gtin: string;
+  api_key_masked: string | null;
+  /** Só vem preenchida para a chave criada no cadastro e ainda não usada pela API. */
+  api_key: string | null;
+}
+
+/**
+ * Estado do passo "consulte seu primeiro GTIN". Não consome cota.
+ */
+export async function getOnboardingStatus(): Promise<OnboardingStatus> {
+  const url = `${API_BASE_URL}/v1/dashboard/onboarding`;
+  const response = await fetch(url, {
+    method: "GET",
+    headers: getJwtAuthHeaders(),
+  });
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthToken();
+      throw new ApiError("Sessão expirada", 401);
+    }
+    let detail: string | undefined;
+    try {
+      detail = (await response.json()).detail;
+    } catch {
+      // Ignora corpo inválido
+    }
+    throw new ApiError(`Erro ao carregar primeiros passos: ${response.status}`, response.status, detail);
+  }
+
+  return response.json();
+}
 
 // =============================================================================
 // Dashboard GTIN Batch Endpoint (usa JWT)
@@ -1794,6 +1836,33 @@ export interface AdminMonitoringResponse {
     configured?: Record<string, boolean>;
     note?: string;
   }>;
+}
+
+export type AdminBulkQuoteLine = { quantity: number; unit_price: string; subtotal: string };
+
+export type AdminBulkEnrichResponse = {
+  total_rows: number;
+  unique_valid: number;
+  duplicates: number;
+  invalid: number;
+  invalid_examples: string[];
+  found: number;
+  not_found: number;
+  quote_lines: AdminBulkQuoteLine[];
+  quote_total: string;
+  quote_total_cents: number;
+  custom_quote: boolean;
+  self_service_max: number;
+  csv: string;
+};
+
+/** Entrega do Bulk: envia o CSV do cliente e recebe resumo, orçamento e CSV enriquecido. */
+export function adminBulkEnrich(filename: string, content: string) {
+  return adminFetch<AdminBulkEnrichResponse>("/v1/admin/bulk/enrich", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename, content }),
+  });
 }
 
 export function adminGetMonitoring() {

@@ -31,6 +31,7 @@ export function LandingNavbar({ variant = "landing" }: LandingNavbarProps) {
     { label: "API", href: "/api", type: "link" },
     { label: "Para ERPs", href: "/solucao-para-erp", type: "link" },
     { label: "Documentação", href: DOCS_PAGE_PATH, type: "link" },
+    { label: "Bulk", href: "/bulk", type: "link" },
     { label: "Planos", href: pricingHref, type: "link" },
   ];
 
@@ -39,6 +40,7 @@ export function LandingNavbar({ variant = "landing" }: LandingNavbarProps) {
     { label: "API", href: "/api", type: "link" },
     { label: "Para ERPs", href: "/solucao-para-erp", type: "link" },
     { label: "Documentação", href: DOCS_PAGE_PATH, type: "link" },
+    { label: "Bulk", href: "/bulk", type: "link" },
     { label: "Planos", href: pricingHref, type: "link" },
   ];
 

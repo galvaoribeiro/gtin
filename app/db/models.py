@@ -8,7 +8,7 @@ import secrets
 from datetime import datetime, date
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, DeclarativeBase
 
@@ -461,3 +461,46 @@ class OrganizationUsageMonthly(Base):
     def __repr__(self) -> str:
         return f"<OrganizationUsageMonthly(org_id={self.organization_id}, month={self.usage_month}, success={self.success_count}, error={self.error_count})>"
 
+
+
+class EmailLog(Base):
+    """
+    Registro dos e-mails de ciclo de vida (boas-vindas, ativação, cota).
+
+    Serve para não repetir envios: um mesmo (usuário, tipo, período) só é
+    enviado uma vez com status "sent". Falhas também ficam registradas.
+    """
+    __tablename__ = "email_log"
+    __table_args__ = (
+        Index(
+            "uq_email_log_sent",
+            "user_id", "kind", "period_key",
+            unique=True,
+            postgresql_where=text("status = 'sent'"),
+            sqlite_where=text("status = 'sent'"),
+        ),
+    )
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    kind = Column(String(40), nullable=False, comment="welcome, activation_d2, tips_d7, quota_80, quota_100")
+    period_key = Column(String(20), nullable=False, default="", comment="Mês (AAAA-MM) nos avisos de cota; vazio nos demais")
+    status = Column(String(20), nullable=False, comment="sent ou failed")
+    error = Column(String(500), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow, index=True)
+
+    def __repr__(self) -> str:
+        return f"<EmailLog(user_id={self.user_id}, kind='{self.kind}', status='{self.status}')>"
+
+
+class EmailUnsubscribe(Base):
+    """Usuários que pediram para não receber os e-mails de ciclo de vida (LGPD)."""
+    __tablename__ = "email_unsubscribes"
+
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
+    source = Column(String(40), nullable=False, default="link", comment="link, one_click ou admin")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    def __repr__(self) -> str:
+        return f"<EmailUnsubscribe(user_id={self.user_id}, source='{self.source}')>"
