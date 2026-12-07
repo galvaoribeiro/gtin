@@ -53,7 +53,7 @@ iniciar o frontend
 cd frontend
 npm run dev
 
-curl -H "Authorization: Bearer sk_live_73315c1260e4c1089250da527dfc01b6" \         http://localhost:8000/v1/gtins/7899309639317
+curl -H "Authorization: Bearer SUA_CHAVE" \         http://localhost:8000/v1/gtins/7899309639317
 
 7898969955072
 
