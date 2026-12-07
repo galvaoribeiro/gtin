@@ -25,6 +25,7 @@ from app.api.v1.admin_signups import router as admin_signups_router
 from app.api.v1.emails import router as emails_router
 from app.api.v1.admin_bulk import router as admin_bulk_router
 from app.core.config import settings
+from app.mcp_server import MCP_PATH, build_mcp_endpoint
 
 
 def public_docs_kwargs() -> dict:
@@ -529,10 +530,15 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"[MIGRATION] Ajuste do limite mensal do plano free falhou: {e}")
     
-    yield  # Aplicação rodando
+    # Servidor MCP (/mcp): o gerenciador de sessões roda enquanto o app roda.
+    async with mcp_session_manager.run():
+        yield  # Aplicação rodando
     
     # Shutdown: cleanup se necessário
     print("[SHUTDOWN] Encerrando aplicacao...")
+
+# Servidor MCP para assistentes de IA (Claude, ChatGPT etc.): ver app/mcp_server.py
+mcp_endpoint, mcp_session_manager = build_mcp_endpoint()
 
 # Criar aplicação FastAPI
 app = FastAPI(
@@ -637,4 +643,5 @@ app.include_router(admin_monitoring_router)
 app.include_router(admin_signups_router)
 app.include_router(emails_router)
 app.include_router(admin_bulk_router)
+app.add_route(MCP_PATH, mcp_endpoint, include_in_schema=False)
 

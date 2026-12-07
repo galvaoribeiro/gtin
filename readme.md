@@ -138,6 +138,26 @@ Se `gtin` não existir: `404` com payload `{ "detail": "GTIN not found" }`.
 
 Observação: "consultas por dia" significa consumo de GTINs — uma chamada batch com 50 GTINs conta 50 para o total diário.
 
+## 4.5 Servidor MCP (assistentes de IA)
+
+`POST /mcp` expõe a base como ferramentas MCP (Model Context Protocol) para
+Claude, ChatGPT, Cursor, VS Code e outros clientes. Código em `app/mcp_server.py`.
+
+- **Ferramentas:** `consultar_gtin`, `consultar_lote` e `buscar_produtos`, com as
+  mesmas regras das rotas REST equivalentes (limites por plano, cota mensal e
+  registro de uso).
+- **Autenticação (fase 1):** API key, nos mesmos headers da API
+  (`Authorization: Bearer <KEY>` ou `X-API-Key: <KEY>`). Sem chave válida: `401`.
+- **Transporte:** Streamable HTTP sem sessão, com respostas JSON.
+
+Exemplo no Claude Code:
+
+```bash
+claude mcp add --transport http pesquisagtin https://<host-da-api>/mcp --header "Authorization: Bearer <API_KEY>"
+```
+
+Fase 2 (pendente): OAuth, para conectar pelo claude.ai e outros assistentes sem colar a chave.
+
 ---
 
 # 5) Painel Web — **Frontend atualizado para Next.js/React**

@@ -71,71 +71,33 @@ def extract_api_key(
     return None
 
 
-def get_api_key_auth(
-    request: Request,
-    api_key: Optional[str] = Depends(extract_api_key),
-    db: Session = Depends(get_db),
-) -> ApiKeyAuth:
+def resolve_api_key(db: Session, api_key: Optional[str]) -> Optional[ApiKeyAuth]:
     """
-    Dependência que valida a API key e retorna organização + API key.
-    
-    Também armazena o api_key_id no request.state para uso posterior (logging).
-    
-    Args:
-        request: Objeto Request do FastAPI
-        api_key: API key extraída do header
-        db: Sessão do banco de dados
-        
-    Returns:
-        ApiKeyAuth com Organization e ApiKey associados
-        
-    Raises:
-        HTTPException 401: Se a API key não for fornecida, inválida ou inativa
+    Valida uma API key e retorna organização + API key, ou None se inválida.
+
+    Inválida = ausente, inexistente, inativa ou sem organização.
+    Atualiza last_used_at no máx. 1x por dia (o commit fica com quem chama).
+    Usada pela API REST (get_api_key_auth) e pelo servidor MCP (/mcp).
     """
     if not api_key:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid API key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Buscar API key no banco
+        return None
+
     api_key_record = (
         db.query(ApiKey)
         .filter(ApiKey.key == api_key)
         .first()
     )
-    
-    if not api_key_record:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid API key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Verificar se está ativa
-    if not api_key_record.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid API key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Carregar a organização
+    if not api_key_record or not api_key_record.is_active:
+        return None
+
     organization = (
         db.query(Organization)
         .filter(Organization.id == api_key_record.organization_id)
         .first()
     )
-    
     if not organization:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid API key",
-            headers={"WWW-Authenticate": "Bearer"},
-        )
-    
-    # Atualizar last_used_at no máx. 1x por dia
+        return None
+
     now = datetime.utcnow()
     should_update_last_used = (
         api_key_record.last_used_at is None
@@ -143,11 +105,43 @@ def get_api_key_auth(
     )
     if should_update_last_used:
         api_key_record.last_used_at = now
-    
-    # Armazenar api_key_id no request.state para uso no logging
-    request.state.api_key_id = api_key_record.id
-    
+
     return ApiKeyAuth(organization=organization, api_key=api_key_record)
+
+
+def get_api_key_auth(
+    request: Request,
+    api_key: Optional[str] = Depends(extract_api_key),
+    db: Session = Depends(get_db),
+) -> ApiKeyAuth:
+    """
+    Dependência que valida a API key e retorna organização + API key.
+
+    Também armazena o api_key_id no request.state para uso posterior (logging).
+
+    Args:
+        request: Objeto Request do FastAPI
+        api_key: API key extraída do header
+        db: Sessão do banco de dados
+
+    Returns:
+        ApiKeyAuth com Organization e ApiKey associados
+
+    Raises:
+        HTTPException 401: Se a API key não for fornecida, inválida ou inativa
+    """
+    auth = resolve_api_key(db, api_key)
+    if auth is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid API key",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    # Armazenar api_key_id no request.state para uso no logging
+    request.state.api_key_id = auth.api_key.id
+
+    return auth
 
 
 def get_current_organization_from_api_key(

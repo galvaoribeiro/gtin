@@ -355,6 +355,29 @@ def search_products(
     Busca produtos aplicando filtros e retorna resultados paginados.
     Limite fixo de 10 itens por página.
     """
+    return search_products_for_org(
+        db,
+        auth,
+        brand=brand,
+        product_name=product_name,
+        ncm=ncm,
+        offset=offset,
+    )
+
+
+def search_products_for_org(
+    db: Session,
+    auth: ApiKeyAuth,
+    brand: str | None = None,
+    product_name: str | None = None,
+    ncm: str | None = None,
+    offset: int = 0,
+) -> SearchResponse:
+    """
+    Executa a busca por marca/nome/NCM com cota mensal e registro de uso.
+    Compartilhada pela rota GET /v1/gtins/search e pelo servidor MCP.
+    O cooldown de pesquisa fica com quem chama (rate_limit_search na rota).
+    """
     org = auth.organization
 
     monthly_limit = org.monthly_limit
@@ -424,6 +447,18 @@ def get_product_by_gtin(
     Consulta um produto pelo GTIN.
     
     - **gtin**: Código de barras do produto (8, 12, 13 ou 14 dígitos)
+    """
+    return lookup_single_gtin(db, gtin, auth)
+
+
+def lookup_single_gtin(db: Session, gtin: str, auth: ApiKeyAuth) -> dict:
+    """
+    Consulta um GTIN com cota mensal e registro de uso (sucesso, 400 ou 404).
+    Compartilhada pela rota GET /v1/gtins/{gtin} e pelo servidor MCP.
+    O limite por minuto fica com quem chama (rate_limit_lookup na rota).
+
+    Raises:
+        HTTPException 400 (GTIN inválido), 404 (não encontrado) ou 429 (cota mensal).
     """
     # Normalizar GTIN (remover caracteres não numéricos)
     normalized_gtin = normalize_gtin(gtin)
