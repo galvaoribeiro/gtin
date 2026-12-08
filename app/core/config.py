@@ -49,8 +49,18 @@ class Settings:
     REDIS_URL: str = os.getenv("REDIS_URL", "redis://localhost:6379/0")
     REDIS_ENABLED: bool = os.getenv("REDIS_ENABLED", "true").lower() in ("true", "1", "yes")
 
-    # Password Reset
+    # Password Reset (e tela de consentimento OAuth do conector MCP)
     FRONTEND_BASE_URL: str = os.getenv("FRONTEND_BASE_URL", "http://localhost:3000")
+
+    # URL pública desta API (sem barra no fim). É o "issuer" OAuth e a base do
+    # recurso /mcp anunciados aos assistentes de IA. Em produção defina
+    # API_PUBLIC_URL=https://api.pesquisagtin.com.br; sem ela, usa o domínio
+    # público que o Railway injeta (RAILWAY_PUBLIC_DOMAIN) ou o localhost.
+    API_PUBLIC_URL: str = (
+        os.getenv("API_PUBLIC_URL")
+        or (f"https://{os.getenv('RAILWAY_PUBLIC_DOMAIN')}" if os.getenv("RAILWAY_PUBLIC_DOMAIN") else "")
+        or "http://localhost:8000"
+    ).strip().rstrip("/")
     PASSWORD_RESET_TOKEN_EXPIRE_MINUTES: int = int(os.getenv("PASSWORD_RESET_TOKEN_EXPIRE_MINUTES", "30"))
 
     # SMTP (e-mail)

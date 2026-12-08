@@ -112,8 +112,10 @@ def org_usage(engine, org_id):
 def test_requests_without_valid_key_get_401(client, key):
     response = rpc(client, "tools/list", key=key)
     assert response.status_code == 401
-    assert response.headers["www-authenticate"] == "Bearer"
-    assert response.json() == {"detail": "Invalid API key"}
+    header = response.headers["www-authenticate"]
+    assert header.startswith('Bearer error="invalid_token"')
+    assert 'resource_metadata="' in header
+    assert response.json()["error"] == "invalid_token"
 
 
 def test_initialize_accepts_x_api_key_header(client):

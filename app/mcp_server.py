@@ -4,10 +4,17 @@ Servidor MCP do PesquisaGTIN (/mcp).
 Expõe a base do PesquisaGTIN como ferramentas para assistentes de IA que falam
 MCP (Model Context Protocol): Claude, ChatGPT, Cursor, VS Code e outros.
 
-Fase 1: autenticação por API key, com os mesmos headers da API REST
-(``Authorization: Bearer <KEY>`` ou ``X-API-Key: <KEY>``). Cada ferramenta usa
-as mesmas regras da rota REST equivalente: limites por plano, cota mensal e
-registro de uso na organização e na API key.
+Autenticação, aceita de duas formas:
+
+- OAuth 2.1 (conector do claude.ai, ChatGPT etc.): o usuário cola a URL do
+  /mcp no assistente, faz login no site e clica em "Permitir". O assistente
+  manda ``Authorization: Bearer pgat_...`` (ver app/services/oauth_provider.py).
+- API key, com os mesmos headers da API REST (``Authorization: Bearer <KEY>``
+  ou ``X-API-Key: <KEY>``), para clientes que aceitam headers fixos (Claude Code).
+
+Cada ferramenta usa as mesmas regras da rota REST equivalente: limites por
+plano, cota mensal e registro de uso na organização e na API key (no OAuth, a
+chave "Conector: <assistente>" criada na autorização).
 
 Transporte: Streamable HTTP sem sessão (stateless) e com respostas JSON, para
 funcionar atrás do proxy do Railway e com mais de uma réplica.
@@ -16,29 +23,52 @@ funcionar atrás do proxy do Railway e com mais de uma réplica.
 from __future__ import annotations
 
 from collections.abc import Callable, Mapping
+from functools import partial
 from typing import Annotated, Optional, TypeVar
 
 import anyio
 from fastapi import HTTPException, status
+from mcp.server.auth.routes import (
+    build_resource_metadata_url,
+    create_auth_routes,
+    create_protected_resource_routes,
+)
+from mcp.server.auth.settings import ClientRegistrationOptions, RevocationOptions
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.streamable_http_manager import StreamableHTTPASGIApp, StreamableHTTPSessionManager
 from mcp.server.transport_security import TransportSecuritySettings
 from mcp_types import ToolAnnotations
-from pydantic import Field
+from pydantic import AnyHttpUrl, BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 from starlette.datastructures import Headers
+from starlette.requests import Request
 from starlette.responses import JSONResponse
+from starlette.routing import BaseRoute, Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api.deps import ApiKeyAuth, extract_api_key, resolve_api_key
 from app.api.v1.gtins import lookup_single_gtin, process_batch_gtins, search_products_for_org
-from app.core.rate_limit import enforce_org_lookup_rate_limit, enforce_org_search_cooldown
+from app.core.config import settings
+from app.core.rate_limit import (
+    enforce_org_lookup_rate_limit,
+    enforce_org_search_cooldown,
+    get_client_ip,
+    get_stored_client_ip,
+    redis_rate_limiter,
+)
 from app.db import session as db_session
 from app.db.models import HARD_MAX_BATCH_SIZE
 from app.schemas.product import BatchResponse, BatchResponseItem, ProductResponse, SearchResponse
-
-MCP_PATH = "/mcp"
+from app.services.oauth_provider import (
+    ACCESS_TOKEN_PREFIX,
+    MCP_PATH,
+    OAUTH_SCOPE,
+    PesquisaGtinOAuthProvider,
+    mcp_resource_url,
+    registration_client_ip,
+    resolve_oauth_access_token,
+)
 
 T = TypeVar("T")
 
@@ -78,7 +108,7 @@ mcp = MCPServer(
 
 
 def api_key_from_headers(headers: Optional[Mapping[str, str]]) -> Optional[str]:
-    """Extrai a API key dos headers, com as mesmas regras da API REST."""
+    """Extrai a credencial dos headers, com as mesmas regras da API REST."""
     if not headers:
         return None
     lowered = {key.lower(): value for key, value in headers.items()}
@@ -88,19 +118,50 @@ def api_key_from_headers(headers: Optional[Mapping[str, str]]) -> Optional[str]:
     )
 
 
-def _api_key_is_valid(api_key: Optional[str]) -> bool:
+def resolve_mcp_auth(db: Session, headers: Optional[Mapping[str, str]]) -> Optional[ApiKeyAuth]:
+    """Access token OAuth (pgat_...) ou API key; None se nenhum for válido."""
+    credential = api_key_from_headers(headers)
+    if credential and credential.startswith(ACCESS_TOKEN_PREFIX):
+        return resolve_oauth_access_token(db, credential)
+    return resolve_api_key(db, credential)
+
+
+def _credential_is_valid(headers: Mapping[str, str]) -> bool:
     db = db_session.SessionLocal()
     try:
-        return resolve_api_key(db, api_key) is not None
+        return resolve_mcp_auth(db, headers) is not None
     finally:
         # Sem commit: o last_used_at é gravado pela ferramenta, junto com o uso.
         db.close()
 
 
-class ApiKeyGate:
+def resource_metadata_url() -> str:
+    """URL dos metadados do recurso protegido (RFC 9728), anunciada no 401."""
+    return str(build_resource_metadata_url(AnyHttpUrl(mcp_resource_url())))
+
+
+def unauthorized_response(has_credential: bool) -> JSONResponse:
     """
-    Recusa com 401 as requisições HTTP ao /mcp sem API key válida, antes de
-    qualquer mensagem MCP. Assim o cliente sabe na conexão que falta a chave.
+    401 no formato do SDK do MCP: o header aponta para os metadados OAuth, de
+    onde o assistente descobre como pedir autorização ao usuário.
+    """
+    description = "Invalid or expired credential" if has_credential else "Authentication required"
+    www_authenticate = (
+        f'Bearer error="invalid_token", error_description="{description}", '
+        f'resource_metadata="{resource_metadata_url()}"'
+    )
+    return JSONResponse(
+        {"error": "invalid_token", "error_description": description},
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        headers={"WWW-Authenticate": www_authenticate},
+    )
+
+
+class McpAuthGate:
+    """
+    Recusa com 401 as requisições HTTP ao /mcp sem credencial válida (token
+    OAuth ou API key), antes de qualquer mensagem MCP. Assim o cliente sabe na
+    conexão que precisa autorizar ou trocar a chave.
     """
 
     def __init__(self, app: ASGIApp):
@@ -108,14 +169,10 @@ class ApiKeyGate:
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http":
-            api_key = api_key_from_headers(Headers(scope=scope))
-            if not await anyio.to_thread.run_sync(_api_key_is_valid, api_key):
-                response = JSONResponse(
-                    {"detail": "Invalid API key"},
-                    status_code=status.HTTP_401_UNAUTHORIZED,
-                    headers={"WWW-Authenticate": "Bearer"},
-                )
-                await response(scope, receive, send)
+            headers = Headers(scope=scope)
+            if not await anyio.to_thread.run_sync(_credential_is_valid, headers):
+                has_credential = api_key_from_headers(headers) is not None
+                await unauthorized_response(has_credential)(scope, receive, send)
                 return
         await self.app(scope, receive, send)
 
@@ -134,15 +191,19 @@ def _error_message(exc: HTTPException) -> str:
 
 def _run_tool(ctx: Context, action: Callable[[Session, ApiKeyAuth], T]) -> T:
     """
-    Abre uma sessão de banco, autentica a API key do request e executa a ação.
+    Abre uma sessão de banco, autentica o request (token OAuth ou API key) e
+    executa a ação.
     Erros HTTP das regras compartilhadas (limites, cota, plano) viram ToolError
     com a mesma mensagem da API REST, que o assistente repassa ao usuário.
     """
     db = db_session.SessionLocal()
     try:
-        auth = resolve_api_key(db, api_key_from_headers(ctx.headers))
+        auth = resolve_mcp_auth(db, ctx.headers)
         if auth is None:
-            raise ToolError("API key inválida ou revogada. Gere uma nova chave no painel do PesquisaGTIN.")
+            raise ToolError(
+                "Credencial inválida ou revogada. Reconecte o PesquisaGTIN no assistente "
+                "ou gere uma nova API key no painel."
+            )
         return action(db, auth)
     except HTTPException as exc:
         raise ToolError(_error_message(exc)) from None
@@ -268,7 +329,7 @@ def buscar_produtos(
 
 def build_mcp_endpoint() -> tuple[ASGIApp, StreamableHTTPSessionManager]:
     """
-    Cria o endpoint ASGI do /mcp (com o filtro de API key) e o gerenciador de
+    Cria o endpoint ASGI do /mcp (com o filtro de credencial) e o gerenciador de
     sessões. O gerenciador precisa rodar no lifespan do app:
 
         endpoint, manager = build_mcp_endpoint()
@@ -280,8 +341,112 @@ def build_mcp_endpoint() -> tuple[ASGIApp, StreamableHTTPSessionManager]:
         stateless_http=True,
         json_response=True,
         # A proteção contra DNS rebinding é para servidores locais; aqui o
-        # servidor é público e exige API key em toda requisição.
+        # servidor é público e exige credencial em toda requisição.
         transport_security=TransportSecuritySettings(enable_dns_rebinding_protection=False),
     )
     manager = mcp.session_manager
-    return ApiKeyGate(StreamableHTTPASGIApp(manager)), manager
+    return McpAuthGate(StreamableHTTPASGIApp(manager)), manager
+
+
+# Cadastros de assistentes (/register) por IP e hora. Folgado porque os
+# conectores do claude.ai e do ChatGPT se registram a partir de poucos IPs.
+REGISTRATIONS_PER_IP_PER_HOUR = 300
+
+
+class RegistrationRateLimit:
+    """Limita POST /register por IP e guarda o IP para o registro do cliente."""
+
+    def __init__(self, app: ASGIApp):
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http" or scope.get("method") != "POST":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope)
+        allowed, _remaining, retry_after = await anyio.to_thread.run_sync(
+            partial(
+                redis_rate_limiter.check_sliding_window,
+                key=f"rl:oauth:register:{get_client_ip(request)}",
+                limit=REGISTRATIONS_PER_IP_PER_HOUR,
+                window_seconds=3600,
+            )
+        )
+        if not allowed:
+            response = JSONResponse(
+                {"error": "temporarily_unavailable", "error_description": "Too many registrations; try again later"},
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                headers={"Retry-After": str(retry_after)},
+            )
+            await response(scope, receive, send)
+            return
+
+        token = registration_client_ip.set(get_stored_client_ip(request))
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            registration_client_ip.reset(token)
+
+
+class _PreservedUrl(BaseModel):
+    # Sem a barra final que o pydantic acrescenta a "https://host": o issuer
+    # OAuth é comparado como texto exato (RFC 8414), como no AuthSettings do SDK.
+    model_config = ConfigDict(url_preserve_empty_path=True)
+    url: AnyHttpUrl
+
+
+def _http_url(value: str) -> AnyHttpUrl:
+    return _PreservedUrl(url=value).url
+
+
+def build_oauth_routes() -> list[BaseRoute]:
+    """
+    Rotas OAuth 2.1 do conector (na raiz da API, onde os assistentes procuram):
+
+    - /.well-known/oauth-protected-resource/mcp (e sem o /mcp): metadados do recurso
+    - /.well-known/oauth-authorization-server: metadados do servidor de autorização
+    - /register, /authorize, /token, /revoke
+
+    O consentimento do usuário acontece no site (/oauth/autorizar), que chama
+    /v1/oauth/requests/... (app/api/v1/oauth.py).
+    """
+    issuer = _http_url(settings.API_PUBLIC_URL)
+    routes: list[BaseRoute] = list(
+        create_auth_routes(
+            provider=PesquisaGtinOAuthProvider(),
+            issuer_url=issuer,
+            client_registration_options=ClientRegistrationOptions(
+                enabled=True,
+                valid_scopes=[OAUTH_SCOPE],
+                default_scopes=[OAUTH_SCOPE],
+            ),
+            revocation_options=RevocationOptions(enabled=True),
+        )
+    )
+    for index, route in enumerate(routes):
+        if isinstance(route, Route) and route.path == "/register":
+            routes[index] = Route(
+                route.path,
+                endpoint=RegistrationRateLimit(route.app),
+                methods=list(route.methods or []),
+            )
+
+    resource_routes = create_protected_resource_routes(
+        resource_url=_http_url(mcp_resource_url()),
+        authorization_servers=[issuer],
+        scopes_supported=[OAUTH_SCOPE],
+        resource_name="PesquisaGTIN",
+    )
+    routes.extend(resource_routes)
+    # Alguns clientes procuram os metadados na raiz, sem o caminho do recurso.
+    for route in resource_routes:
+        if isinstance(route, Route):
+            routes.append(
+                Route(
+                    "/.well-known/oauth-protected-resource",
+                    endpoint=route.app,
+                    methods=list(route.methods or []),
+                )
+            )
+    return routes

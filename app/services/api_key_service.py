@@ -15,7 +15,7 @@ from typing import Optional
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.models import ApiKey, Organization
+from app.db.models import API_KEY_SOURCE_MANUAL, ApiKey, Organization
 
 
 DEFAULT_API_KEY_NAME = "Chave principal"
@@ -25,20 +25,30 @@ ONBOARDING_SAMPLE_GTIN = "7894900011517"
 
 
 def get_active_api_key(db: Session, organization_id: int) -> Optional[ApiKey]:
-    """Primeira API key ativa da organização (a mais antiga), ou None."""
+    """Primeira API key ativa da organização (a mais antiga), ou None.
+
+    Só chaves do painel: as de conectores de IA (source="oauth") não contam.
+    """
     return (
         db.query(ApiKey)
-        .filter(ApiKey.organization_id == organization_id, ApiKey.is_active.is_(True))
+        .filter(
+            ApiKey.organization_id == organization_id,
+            ApiKey.is_active.is_(True),
+            ApiKey.source == API_KEY_SOURCE_MANUAL,
+        )
         .order_by(ApiKey.id.asc())
         .first()
     )
 
 
 def org_has_any_api_key(db: Session, organization_id: int) -> bool:
-    """True se a organização já teve qualquer chave (ativa ou revogada)."""
+    """True se a organização já teve qualquer chave do painel (ativa ou revogada)."""
     return (
         db.query(ApiKey.id)
-        .filter(ApiKey.organization_id == organization_id)
+        .filter(
+            ApiKey.organization_id == organization_id,
+            ApiKey.source == API_KEY_SOURCE_MANUAL,
+        )
         .first()
         is not None
     )

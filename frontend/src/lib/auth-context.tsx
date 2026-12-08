@@ -17,6 +17,7 @@ import {
   ApiError,
 } from "./api";
 import { parseSelfServePlan } from "@/lib/marketing/constants";
+import { safeNextPath } from "@/lib/auth-redirect";
 
 const IMPERSONATION_KEY = "admin_original_token";
 
@@ -37,13 +38,18 @@ interface AuthContextType {
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 /**
- * Destino depois de entrar ou criar conta: se o visitante escolheu um plano
- * pago na landing (/register?plan=basic), vai para a cobrança com o plano
- * pré-selecionado; senão, para o dashboard.
+ * Destino depois de entrar ou criar conta:
+ * - ?next=/caminho (ex.: autorizar um assistente de IA): volta para lá;
+ * - plano pago escolhido na landing (/register?plan=basic): cobrança com o
+ *   plano pré-selecionado;
+ * - senão, dashboard.
  */
 function postAuthDestination(): string {
   if (typeof window === "undefined") return "/dashboard";
-  const plan = parseSelfServePlan(new URLSearchParams(window.location.search).get("plan"));
+  const params = new URLSearchParams(window.location.search);
+  const next = safeNextPath(params.get("next"));
+  if (next) return next;
+  const plan = parseSelfServePlan(params.get("plan"));
   return plan ? `/billing?plan=${plan}` : "/dashboard";
 }
 
@@ -52,7 +58,7 @@ function isSessionExpired(err: unknown): boolean {
   return err instanceof ApiError && err.status === 401;
 }
 
-const publicRoutes = ["/login", "/register", "/", "/api", "/solucao-para-erp", "/docs", "/pricing", "/sobre", "/bulk", "/termos-de-uso", "/politica-de-privacidade", "/forgot-password", "/reset-password"];
+const publicRoutes = ["/login", "/register", "/", "/api", "/solucao-para-erp", "/docs", "/pricing", "/sobre", "/bulk", "/termos-de-uso", "/politica-de-privacidade", "/forgot-password", "/reset-password", "/oauth/autorizar"];
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<UserData | null>(null);

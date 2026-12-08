@@ -39,6 +39,7 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.usage import get_current_month_start_sao_paulo
 from app.db.models import (
+    API_KEY_SOURCE_MANUAL,
     ApiKey,
     EmailLog,
     EmailUnsubscribe,
@@ -412,7 +413,11 @@ def build_message(candidate: Candidate) -> EmailMessage:
 def _first_active_key(db: Session, org_id: int) -> Optional[str]:
     key = (
         db.query(ApiKey)
-        .filter(ApiKey.organization_id == org_id, ApiKey.is_active.is_(True))
+        .filter(
+            ApiKey.organization_id == org_id,
+            ApiKey.is_active.is_(True),
+            ApiKey.source == API_KEY_SOURCE_MANUAL,
+        )
         .order_by(ApiKey.id.asc())
         .first()
     )

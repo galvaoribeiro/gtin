@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+import { authPageHref } from "@/lib/auth-redirect";
 import { MARKETING_PLANS, parseSelfServePlan } from "@/lib/marketing/constants";
 
 const DEFAULT_REGISTER_DESCRIPTION = "Crie sua conta grátis. A chave de API já vem pronta no painel.";
@@ -46,7 +47,8 @@ function LoginLink({ href }: { href: string }) {
 
 function LoginLinkWithPlan() {
   const plan = useChosenPlan();
-  return <LoginLink href={plan ? `/login?plan=${plan.id}` : "/login"} />;
+  const next = useSearchParams().get("next");
+  return <LoginLink href={authPageHref("/login", { plan: plan?.id, next })} />;
 }
 
 export default function RegisterPage() {

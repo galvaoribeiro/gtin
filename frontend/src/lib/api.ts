@@ -855,6 +855,8 @@ export interface DashboardApiKey {
   status: "active" | "revoked";
   created_at: string;
   last_used_at: string | null;
+  /** "oauth" = conexão de um assistente de IA (Claude, ChatGPT), criada ao autorizar o conector. */
+  source?: "manual" | "oauth";
 }
 
 /**
@@ -1867,4 +1869,74 @@ export function adminBulkEnrich(filename: string, content: string) {
 
 export function adminGetMonitoring() {
   return adminFetch<AdminMonitoringResponse>("/v1/admin/monitoring");
+}
+
+
+// =============================================================================
+// Conector MCP: tela de consentimento OAuth (usa JWT)
+// =============================================================================
+
+/** Pedido de acesso de um assistente de IA, mostrado em /oauth/autorizar. */
+export interface OAuthAuthorizationRequest {
+  request_id: string;
+  client_name: string;
+  /** Para onde o navegador volta depois (ex.: "claude.ai"). */
+  redirect_host: string;
+  scopes: string[];
+  user_email: string;
+  organization_name: string;
+  expires_at: string;
+}
+
+async function oauthConsentFetch<T>(path: string, method: "GET" | "POST"): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE_URL}/v1/oauth/requests/${path}`, {
+      method,
+      headers: getJwtAuthHeaders(),
+    });
+  } catch (error) {
+    throw new ApiError(
+      "Erro de conexão com o servidor",
+      0,
+      error instanceof Error ? error.message : "Erro desconhecido"
+    );
+  }
+
+  if (!response.ok) {
+    if (response.status === 401) {
+      clearAuthToken();
+      throw new ApiError("Sessão expirada", 401);
+    }
+    let detail: string | undefined;
+    try {
+      detail = (await response.json()).detail;
+    } catch {
+      // Ignora erro ao parsear resposta
+    }
+    throw new ApiError(`Erro na autorização: ${response.status}`, response.status, detail);
+  }
+  return (await response.json()) as T;
+}
+
+export function getOAuthAuthorizationRequest(requestId: string): Promise<OAuthAuthorizationRequest> {
+  return oauthConsentFetch(encodeURIComponent(requestId), "GET");
+}
+
+/** Permite o acesso; devolve a URL do assistente para onde o navegador deve ir. */
+export async function approveOAuthAuthorizationRequest(requestId: string): Promise<string> {
+  const body = await oauthConsentFetch<{ redirect_url: string }>(
+    `${encodeURIComponent(requestId)}/approve`,
+    "POST"
+  );
+  return body.redirect_url;
+}
+
+/** Recusa o acesso; devolve a URL do assistente (com error=access_denied). */
+export async function denyOAuthAuthorizationRequest(requestId: string): Promise<string> {
+  const body = await oauthConsentFetch<{ redirect_url: string }>(
+    `${encodeURIComponent(requestId)}/deny`,
+    "POST"
+  );
+  return body.redirect_url;
 }

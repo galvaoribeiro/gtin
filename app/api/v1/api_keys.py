@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.db.models import ApiKey, Organization, User
+from app.db.models import API_KEY_SOURCE_MANUAL, API_KEY_SOURCE_OAUTH, ApiKey, Organization, User
 from app.api.deps import get_current_user, get_current_organization_from_user
 from app.core.rate_limit import get_stored_client_ip
 
@@ -33,6 +33,7 @@ class ApiKeyResponse(BaseModel):
     status: str  # "active" ou "revoked"
     created_at: datetime
     last_used_at: Optional[datetime]
+    source: str = API_KEY_SOURCE_MANUAL  # "manual" ou "oauth" (conector de assistente de IA)
     
     class Config:
         from_attributes = True
@@ -83,6 +84,20 @@ def api_key_to_response(api_key: ApiKey) -> ApiKeyResponse:
         status="active" if api_key.is_active else "revoked",
         created_at=api_key.created_at,
         last_used_at=api_key.last_used_at,
+        source=api_key.source or API_KEY_SOURCE_MANUAL,
+    )
+
+
+def _active_manual_key_count(db: Session, org_id: int) -> int:
+    """Chaves ativas que contam no limite do plano (conectores de IA não contam)."""
+    return (
+        db.query(ApiKey)
+        .filter(
+            ApiKey.organization_id == org_id,
+            ApiKey.is_active.is_(True),
+            ApiKey.source == API_KEY_SOURCE_MANUAL,
+        )
+        .count()
     )
 
 
@@ -132,11 +147,7 @@ def list_api_keys(
         .all()
     )
 
-    active_count = (
-        db.query(ApiKey)
-        .filter(ApiKey.organization_id == org.id, ApiKey.is_active.is_(True))
-        .count()
-    )
+    active_count = _active_manual_key_count(db, org.id)
     active_limit = org.api_key_active_limit
     
     return ApiKeyListResponse(
@@ -174,11 +185,7 @@ def create_api_key(
         API key criada com a key completa.
     """
     active_limit = org.api_key_active_limit
-    active_count = (
-        db.query(ApiKey)
-        .filter(ApiKey.organization_id == org.id, ApiKey.is_active.is_(True))
-        .count()
-    )
+    active_count = _active_manual_key_count(db, org.id)
 
     if active_count >= active_limit:
         raise HTTPException(
@@ -257,6 +264,12 @@ def revoke_api_key(
     # Revogar
     api_key.is_active = False
     api_key.last_used_at = datetime.utcnow()  # Marca quando foi revogada
+
+    # Conector de IA: desconectar também invalida os tokens OAuth emitidos.
+    if api_key.source == API_KEY_SOURCE_OAUTH:
+        from app.services.oauth_provider import revoke_tokens_for_api_key
+
+        revoke_tokens_for_api_key(db, api_key.id)
     
     db.commit()
     db.refresh(api_key)

@@ -336,9 +336,18 @@ export default function ApiKeysPage() {
                     <TableRow key={key.id}>
                       <TableCell className="font-medium">{key.name || "Sem nome"}</TableCell>
                       <TableCell>
-                        <code className="rounded bg-zinc-100 px-2 py-1 font-mono text-sm dark:bg-zinc-800">
-                          {key.masked_key}
-                        </code>
+                        {key.source === "oauth" ? (
+                          <span
+                            className="text-sm text-zinc-600 dark:text-zinc-400"
+                            title="Criada ao autorizar um assistente de IA (Claude, ChatGPT). Revogue para desconectar."
+                          >
+                            Conector de IA
+                          </span>
+                        ) : (
+                          <code className="rounded bg-zinc-100 px-2 py-1 font-mono text-sm dark:bg-zinc-800">
+                            {key.masked_key}
+                          </code>
+                        )}
                       </TableCell>
                       <TableCell>
                         <Badge
@@ -363,7 +372,7 @@ export default function ApiKeysPage() {
                             onClick={() => openRevokeDialog(key)}
                             disabled={actionLoading}
                           >
-                            Revogar
+                            {key.source === "oauth" ? "Desconectar" : "Revogar"}
                           </Button>
                         )}
                       </TableCell>
@@ -404,15 +413,21 @@ export default function ApiKeysPage() {
       <Dialog open={revokeDialogOpen} onOpenChange={setRevokeDialogOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Revogar Chave de Acesso</DialogTitle>
+            <DialogTitle>
+              {keyToRevoke?.source === "oauth" ? "Desconectar assistente de IA" : "Revogar Chave de Acesso"}
+            </DialogTitle>
             <DialogDescription>
-              Tem certeza que deseja revogar esta chave de acesso? Essa ação não poderá ser desfeita.
+              {keyToRevoke?.source === "oauth"
+                ? "O assistente perde o acesso à sua conta na hora. Para usar de novo, conecte o PesquisaGTIN outra vez no assistente."
+                : "Tem certeza que deseja revogar esta chave de acesso? Essa ação não poderá ser desfeita."}
             </DialogDescription>
           </DialogHeader>
           <div className="py-2">
-            <p className="text-sm text-zinc-600 dark:text-zinc-300">
-              Chave: <code className="rounded bg-zinc-100 px-2 py-1 font-mono text-xs dark:bg-zinc-800">{keyToRevoke?.masked_key}</code>
-            </p>
+            {keyToRevoke?.source !== "oauth" && (
+              <p className="text-sm text-zinc-600 dark:text-zinc-300">
+                Chave: <code className="rounded bg-zinc-100 px-2 py-1 font-mono text-xs dark:bg-zinc-800">{keyToRevoke?.masked_key}</code>
+              </p>
+            )}
             <p className="text-sm text-zinc-600 dark:text-zinc-300 mt-1">
               Nome: {keyToRevoke?.name || "Sem nome"}
             </p>

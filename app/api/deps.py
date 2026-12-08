@@ -13,7 +13,7 @@ from fastapi.security import APIKeyHeader, OAuth2PasswordBearer
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
-from app.db.models import ApiKey, Organization, User
+from app.db.models import API_KEY_SOURCE_OAUTH, ApiKey, Organization, User
 from app.core.config import settings
 from app.core.security import decode_access_token, tokens_match
 
@@ -75,7 +75,9 @@ def resolve_api_key(db: Session, api_key: Optional[str]) -> Optional[ApiKeyAuth]
     """
     Valida uma API key e retorna organização + API key, ou None se inválida.
 
-    Inválida = ausente, inexistente, inativa ou sem organização.
+    Inválida = ausente, inexistente, inativa, sem organização ou de origem
+    OAuth (a chave interna de um conector de IA não vale como API key; o
+    conector se autentica com o access token, ver app/services/oauth_provider.py).
     Atualiza last_used_at no máx. 1x por dia (o commit fica com quem chama).
     Usada pela API REST (get_api_key_auth) e pelo servidor MCP (/mcp).
     """
@@ -88,6 +90,8 @@ def resolve_api_key(db: Session, api_key: Optional[str]) -> Optional[ApiKeyAuth]
         .first()
     )
     if not api_key_record or not api_key_record.is_active:
+        return None
+    if api_key_record.source == API_KEY_SOURCE_OAUTH:
         return None
 
     organization = (

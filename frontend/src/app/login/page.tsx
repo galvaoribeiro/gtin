@@ -13,6 +13,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import Link from "next/link";
+import { authPageHref } from "@/lib/auth-redirect";
 import { parseSelfServePlan } from "@/lib/marketing/constants";
 
 function RegisterLink({ href }: { href: string }) {
@@ -26,10 +27,11 @@ function RegisterLink({ href }: { href: string }) {
   );
 }
 
-// Mantém o plano escolhido na landing ao trocar de "Entrar" para "Criar conta".
+// Mantém o plano escolhido na landing (e o ?next=) ao trocar de "Entrar" para "Criar conta".
 function RegisterLinkWithPlan() {
-  const plan = parseSelfServePlan(useSearchParams().get("plan"));
-  return <RegisterLink href={plan ? `/register?plan=${plan}` : "/register"} />;
+  const searchParams = useSearchParams();
+  const plan = parseSelfServePlan(searchParams.get("plan"));
+  return <RegisterLink href={authPageHref("/register", { plan, next: searchParams.get("next") })} />;
 }
 
 export default function LoginPage() {
