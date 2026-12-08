@@ -146,17 +146,34 @@ Claude, ChatGPT, Cursor, VS Code e outros clientes. Código em `app/mcp_server.p
 - **Ferramentas:** `consultar_gtin`, `consultar_lote` e `buscar_produtos`, com as
   mesmas regras das rotas REST equivalentes (limites por plano, cota mensal e
   registro de uso).
-- **Autenticação (fase 1):** API key, nos mesmos headers da API
-  (`Authorization: Bearer <KEY>` ou `X-API-Key: <KEY>`). Sem chave válida: `401`.
+- **Autenticação**, de duas formas:
+  - **OAuth 2.1 (conector):** no claude.ai, ChatGPT etc., o usuário cola a URL
+    `https://<host-da-api>/mcp`, faz login no site e clica em "Permitir"
+    (página `/oauth/autorizar`). O assistente se registra sozinho (`/register`),
+    pede autorização (`/authorize`) e troca o código por tokens (`/token`, com
+    PKCE). Código em `app/services/oauth_provider.py` e `app/api/v1/oauth.py`.
+  - **API key**, nos mesmos headers da API (`Authorization: Bearer <KEY>` ou
+    `X-API-Key: <KEY>`), para clientes com headers fixos (Claude Code).
+
+  Sem credencial válida: `401` com `WWW-Authenticate: Bearer ... resource_metadata="..."`,
+  que leva o assistente aos metadados OAuth (`/.well-known/oauth-protected-resource/mcp`
+  e `/.well-known/oauth-authorization-server`).
+- **Conexões no painel:** cada assistente autorizado vira uma linha
+  "Conector: <nome>" em Chaves de API (`api_keys.source = 'oauth'`). O uso conta
+  na cota da organização; "Desconectar" revoga os tokens. Essa linha não vale
+  como API key na API REST e não conta no limite de chaves do plano.
+- **Configuração:** `API_PUBLIC_URL` (URL pública da API, sem barra final; é o
+  issuer OAuth) e `FRONTEND_BASE_URL` (site com a tela de consentimento). Sem
+  `API_PUBLIC_URL`, usa `https://$RAILWAY_PUBLIC_DOMAIN`.
+- **Banco:** `api_keys.source` e tabelas `oauth_*` (arquivo
+  `app/db/migrations/013_oauth_mcp.sql`; o boot da API aplica o mesmo DDL).
 - **Transporte:** Streamable HTTP sem sessão, com respostas JSON.
 
-Exemplo no Claude Code:
+Exemplo no Claude Code com API key:
 
 ```bash
 claude mcp add --transport http pesquisagtin https://<host-da-api>/mcp --header "Authorization: Bearer <API_KEY>"
 ```
-
-Fase 2 (pendente): OAuth, para conectar pelo claude.ai e outros assistentes sem colar a chave.
 
 ---
 
