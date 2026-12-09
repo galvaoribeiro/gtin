@@ -8,7 +8,7 @@ import secrets
 from datetime import datetime, date
 from typing import Optional
 
-from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, UniqueConstraint, text
+from sqlalchemy import Boolean, Column, Date, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import relationship, DeclarativeBase
 
@@ -372,6 +372,13 @@ class AdminAuditLog(Base):
         return f"<AdminAuditLog(id={self.id}, action='{self.action}', actor={self.actor_user_id})>"
 
 
+# Origem da API key. "oauth" = conexão de um assistente de IA (Claude, ChatGPT)
+# autorizada pelo usuário: aparece no painel para acompanhar uso e desconectar,
+# mas não serve como chave da API REST nem conta no limite de chaves do plano.
+API_KEY_SOURCE_MANUAL = "manual"
+API_KEY_SOURCE_OAUTH = "oauth"
+
+
 class ApiKey(Base):
     """
     Modelo para API Keys.
@@ -388,7 +395,14 @@ class ApiKey(Base):
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     created_ip = Column(String(45), nullable=True, comment="IP do cliente no momento da criação da chave")
     last_used_at = Column(DateTime, nullable=True, comment="Ultima vez que a key foi usada")
-    
+    source = Column(
+        String(20),
+        nullable=False,
+        default=API_KEY_SOURCE_MANUAL,
+        server_default=API_KEY_SOURCE_MANUAL,
+        comment="manual (criada no painel) ou oauth (conector de assistente de IA)",
+    )
+
     # Relacionamento com organização
     organization = relationship("Organization", back_populates="api_keys")
     
@@ -504,3 +518,122 @@ class EmailUnsubscribe(Base):
 
     def __repr__(self) -> str:
         return f"<EmailUnsubscribe(user_id={self.user_id}, source='{self.source}')>"
+
+
+# =============================================================================
+# OAuth 2.1 do conector MCP (/mcp)
+# =============================================================================
+# Fluxo: o assistente de IA se registra (oauth_clients), abre /authorize
+# (oauth_authorization_requests), o usuário aprova na tela do site, recebe um
+# código de uso único (oauth_authorization_codes) e o troca por tokens
+# (oauth_tokens). Tokens e códigos ficam só como hash SHA-256.
+
+
+class OAuthClient(Base):
+    """Assistente de IA registrado por Dynamic Client Registration (RFC 7591)."""
+    __tablename__ = "oauth_clients"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    client_id = Column(String(64), nullable=False, unique=True, index=True)
+    client_name = Column(String(255), nullable=True)
+    client_info = Column(Text, nullable=False, comment="JSON do registro (inclui o client_secret emitido)")
+    created_ip = Column(String(45), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    def __repr__(self) -> str:
+        return f"<OAuthClient(client_id='{self.client_id}', name='{self.client_name}')>"
+
+
+class OAuthAuthorizationRequest(Base):
+    """Pedido de autorização aguardando o usuário aprovar ou recusar no site."""
+    __tablename__ = "oauth_authorization_requests"
+
+    id = Column(String(64), primary_key=True, comment="Identificador aleatório levado à tela de consentimento")
+    client_id = Column(String(64), nullable=False, index=True)
+    redirect_uri = Column(Text, nullable=False)
+    redirect_uri_provided_explicitly = Column(Boolean, nullable=False, default=True)
+    code_challenge = Column(String(128), nullable=False)
+    state = Column(Text, nullable=True)
+    scopes = Column(String(255), nullable=False, default="")
+    resource = Column(Text, nullable=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    completed_at = Column(DateTime, nullable=True, comment="Quando foi aprovado ou recusado")
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class OAuthAuthorizationCode(Base):
+    """Código de autorização (uso único, poucos minutos)."""
+    __tablename__ = "oauth_authorization_codes"
+
+    code_hash = Column(String(64), primary_key=True)
+    client_id = Column(String(64), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False)
+    api_key_id = Column(Integer, ForeignKey("api_keys.id", ondelete="CASCADE"), nullable=False)
+    redirect_uri = Column(Text, nullable=False)
+    redirect_uri_provided_explicitly = Column(Boolean, nullable=False, default=True)
+    code_challenge = Column(String(128), nullable=False)
+    scopes = Column(String(255), nullable=False, default="")
+    resource = Column(Text, nullable=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    used_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class OAuthToken(Base):
+    """Access token (1 h) ou refresh token (rotacionado a cada uso)."""
+    __tablename__ = "oauth_tokens"
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    token_hash = Column(String(64), nullable=False, unique=True, index=True)
+    token_type = Column(String(10), nullable=False, comment="access ou refresh")
+    grant_id = Column(String(32), nullable=False, index=True, comment="Mesma autorização: revogar um revoga todos")
+    client_id = Column(String(64), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    organization_id = Column(Integer, ForeignKey("organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    api_key_id = Column(Integer, ForeignKey("api_keys.id", ondelete="CASCADE"), nullable=False, index=True)
+    scopes = Column(String(255), nullable=False, default="")
+    resource = Column(Text, nullable=True)
+    expires_at = Column(DateTime, nullable=False, index=True)
+    revoked_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+    def __repr__(self) -> str:
+        return f"<OAuthToken(id={self.id}, type='{self.token_type}', org_id={self.organization_id})>"
+
+
+OAUTH_TABLES = (
+    OAuthClient.__table__,
+    OAuthAuthorizationRequest.__table__,
+    OAuthAuthorizationCode.__table__,
+    OAuthToken.__table__,
+)
+
+
+def ensure_oauth_schema(bind) -> None:
+    """
+    Garante api_keys.source e as tabelas do OAuth do conector MCP.
+
+    Idempotente, como ensure_client_ip_columns: em produção o lifespan não
+    aplica os arquivos SQL numerados, e o código novo lê api_keys.source em
+    toda autenticação. Linhas antigas recebem 'manual' pelo DEFAULT.
+    Espelha app/db/migrations/013_oauth_mcp.sql.
+    """
+    from sqlalchemy import inspect
+
+    if bind.dialect.name == "sqlite":
+        inspector = inspect(bind)
+        if "api_keys" in inspector.get_table_names():
+            key_cols = {col["name"] for col in inspector.get_columns("api_keys")}
+            if "source" not in key_cols:
+                with bind.begin() as conn:
+                    conn.execute(text(
+                        "ALTER TABLE api_keys ADD COLUMN source VARCHAR(20) NOT NULL DEFAULT 'manual'"
+                    ))
+    else:
+        with bind.begin() as conn:
+            conn.execute(text(
+                "ALTER TABLE api_keys ADD COLUMN IF NOT EXISTS source VARCHAR(20) NOT NULL DEFAULT 'manual'"
+            ))
+
+    Base.metadata.create_all(bind=bind, tables=list(OAUTH_TABLES), checkfirst=True)

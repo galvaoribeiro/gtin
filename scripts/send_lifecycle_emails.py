@@ -75,6 +75,16 @@ def main() -> int:
     from app.services.lifecycle_emails import mask_email, run
 
     dry_run = args.dry_run or not settings.EMAIL_LIFECYCLE_ENABLED
+    if not args.dry_run:
+        # O job lê api_keys.source; garante a coluna mesmo se rodar antes do
+        # primeiro boot da API com o conector MCP (idempotente).
+        from app.db.models import ensure_oauth_schema
+        from app.db.session import engine
+
+        try:
+            ensure_oauth_schema(engine)
+        except Exception as exc:
+            print(f"[MIGRATION] Garantia do esquema OAuth falhou: {exc}")
     db = SessionLocal()
     try:
         report = run(db, dry_run=dry_run)

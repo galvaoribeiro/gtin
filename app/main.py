@@ -24,7 +24,9 @@ from app.api.v1.admin_monitoring import router as admin_monitoring_router
 from app.api.v1.admin_signups import router as admin_signups_router
 from app.api.v1.emails import router as emails_router
 from app.api.v1.admin_bulk import router as admin_bulk_router
+from app.api.v1.oauth import router as oauth_router
 from app.core.config import settings
+from app.mcp_server import MCP_PATH, build_mcp_endpoint, build_oauth_routes
 
 
 def public_docs_kwargs() -> dict:
@@ -458,6 +460,7 @@ def run_migrations():
 
         # Fora do `with engine.connect()` para não abrir conexão aninhada.
         _ensure_client_ip_columns()
+        _ensure_oauth_schema()
         _apply_basic_monthly_limit_raise()
 
     except Exception as e:
@@ -477,6 +480,18 @@ def _ensure_client_ip_columns() -> None:
 
     ensure_client_ip_columns(engine)
     print("[MIGRATION] Colunas signup_ip/created_ip verificadas.")
+
+
+def _ensure_oauth_schema() -> None:
+    """
+    Garante api_keys.source e as tabelas oauth_* do conector MCP (arquivo 013).
+    O código lê api_keys.source em toda autenticação por API key.
+    """
+    from app.db.models import ensure_oauth_schema
+    from app.db.session import engine
+
+    ensure_oauth_schema(engine)
+    print("[MIGRATION] Esquema OAuth do conector MCP verificado.")
 
 
 def _apply_basic_monthly_limit_raise() -> None:
@@ -525,14 +540,23 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"[MIGRATION] Garantia das colunas de IP falhou: {e}")
         try:
+            _ensure_oauth_schema()
+        except Exception as e:
+            print(f"[MIGRATION] Garantia do esquema OAuth falhou: {e}")
+        try:
             _apply_basic_monthly_limit_raise()
         except Exception as e:
             print(f"[MIGRATION] Ajuste do limite mensal do plano free falhou: {e}")
     
-    yield  # Aplicação rodando
+    # Servidor MCP (/mcp): o gerenciador de sessões roda enquanto o app roda.
+    async with mcp_session_manager.run():
+        yield  # Aplicação rodando
     
     # Shutdown: cleanup se necessário
     print("[SHUTDOWN] Encerrando aplicacao...")
+
+# Servidor MCP para assistentes de IA (Claude, ChatGPT etc.): ver app/mcp_server.py
+mcp_endpoint, mcp_session_manager = build_mcp_endpoint()
 
 # Criar aplicação FastAPI
 app = FastAPI(
@@ -637,4 +661,8 @@ app.include_router(admin_monitoring_router)
 app.include_router(admin_signups_router)
 app.include_router(emails_router)
 app.include_router(admin_bulk_router)
+app.include_router(oauth_router)  # Consentimento do conector MCP (JWT)
+app.add_route(MCP_PATH, mcp_endpoint, include_in_schema=False)
+# OAuth 2.1 do conector MCP: metadados, /register, /authorize, /token, /revoke.
+app.router.routes.extend(build_oauth_routes())
 

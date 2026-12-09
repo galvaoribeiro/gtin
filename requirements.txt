@@ -15,7 +15,7 @@ fastapi==0.115.6
 greenlet==3.3.0
 h11==0.16.0
 httptools==0.7.1
-idna==3.11
+idna==3.21
 passlib==1.7.4
 psycopg2-binary==2.9.11
 pyasn1==0.6.1
@@ -41,3 +41,19 @@ websockets==15.0.1
 redis==5.2.1
 pytest==9.1.1
 httpx==0.28.1
+# Servidor MCP (/mcp) para assistentes de IA. sse-starlette fica em 3.0.x
+# porque as versões novas exigem Starlette 1.x, incompatível com o FastAPI atual.
+mcp==2.3.0
+mcp-types==2.3.0
+sse-starlette==3.0.3
+httpx2==2.18.0
+httpcore2==2.18.0
+truststore==0.10.5
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+referencing==0.37.0
+rpds-py==2026.9.1
+attrs==26.1.0
+opentelemetry-api==1.46.1
+PyJWT==2.15.1
+python-multipart==0.0.34

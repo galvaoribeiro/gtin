@@ -536,6 +536,31 @@ def check_org_rate_limit_lookup(request: Request) -> None:
         )
 
 
+def enforce_org_lookup_rate_limit(org) -> None:
+    """
+    Aplica o limite de consultas (/{gtin}, /batch) por organização: req/min por plano.
+
+    Raises:
+        HTTPException 429 se o limite do minuto foi atingido.
+    """
+    plan = org.effective_plan
+    limit = LOOKUP_RATE_LIMITS.get(plan, LOOKUP_RATE_LIMITS["starter"])
+
+    allowed, remaining, retry_after = redis_rate_limiter.check_sliding_window(
+        key=f"rl:org:{org.id}:lookup",
+        limit=limit,
+        window_seconds=60,
+    )
+
+    if not allowed:
+        _raise_rate_limit_exceeded(
+            limit=limit,
+            remaining=remaining,
+            retry_after=retry_after,
+            message=f"Limite de {limit} requisições/minuto excedido para seu plano ({plan}). Aguarde {retry_after}s.",
+        )
+
+
 def enforce_org_search_cooldown(org) -> None:
     """
     Aplica o cooldown de pesquisa por organização (compartilhado entre API e painel).
@@ -602,27 +627,7 @@ def get_rate_limit_lookup_dependency():
         """
         # Armazenar auth no request.state
         request.state.auth = auth
-        
-        org = auth.organization
-        plan = org.effective_plan
-        limit = LOOKUP_RATE_LIMITS.get(plan, LOOKUP_RATE_LIMITS["starter"])
-        
-        key = f"rl:org:{org.id}:lookup"
-        
-        allowed, remaining, retry_after = redis_rate_limiter.check_sliding_window(
-            key=key,
-            limit=limit,
-            window_seconds=60,
-        )
-        
-        if not allowed:
-            _raise_rate_limit_exceeded(
-                limit=limit,
-                remaining=remaining,
-                retry_after=retry_after,
-                message=f"Limite de {limit} requisições/minuto excedido para seu plano ({plan}). Aguarde {retry_after}s.",
-            )
-        
+        enforce_org_lookup_rate_limit(auth.organization)
         return auth
     
     return _check_lookup_rate_limit
