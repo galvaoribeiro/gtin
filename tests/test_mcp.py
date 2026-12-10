@@ -235,3 +235,15 @@ def test_buscar_produtos_respects_search_cooldown(client, monkeypatch):
     result = call_tool(client, "buscar_produtos", {"brand": "coca cola"})
     assert result["isError"] is True
     assert "Aguarde 3s entre pesquisas" in result["content"][0]["text"]
+
+
+def test_api_serves_favicon():
+    """O Claude mostra o favicon do domínio do servidor MCP."""
+    from fastapi.testclient import TestClient
+
+    from app.main import app
+
+    response = TestClient(app).get("/favicon.ico")
+    assert response.status_code == 200
+    assert response.headers["content-type"] == "image/x-icon"
+    assert response.content[:4] == b"\x00\x00\x01\x00"

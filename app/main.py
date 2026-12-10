@@ -8,6 +8,7 @@ import os
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.db.session import test_db_connection, create_tables, SessionLocal
@@ -596,6 +597,19 @@ app.add_middleware(
     allow_headers=["*"],
     expose_headers=["Content-Disposition"],
 )
+
+
+FAVICON_PATH = os.path.join(os.path.dirname(__file__), "static", "favicon.ico")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    """Ícone do domínio da API (o Claude mostra o favicon do servidor MCP)."""
+    return FileResponse(
+        FAVICON_PATH,
+        media_type="image/x-icon",
+        headers={"Cache-Control": "public, max-age=86400"},
+    )
 
 
 @app.get("/health", tags=["Health"])
