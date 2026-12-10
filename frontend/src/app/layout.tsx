@@ -15,23 +15,8 @@ export const metadata: Metadata = {
   },
   description: "Plataforma de consulta GTIN e dados fiscais de produtos",
   metadataBase: new URL("https://pesquisagtin.com.br"),
-  icons: {
-    icon: [
-      {
-        url: "/icon-light-32x32.png",
-        media: "(prefers-color-scheme: light)",
-      },
-      {
-        url: "/icon-dark-32x32.png",
-        media: "(prefers-color-scheme: dark)",
-      },
-      {
-        url: "/icon.svg",
-        type: "image/svg+xml",
-      },
-    ],
-    apple: "/apple-icon.png",
-  },
+  // Ícones vêm das convenções de arquivo do Next em src/app:
+  // favicon.ico, icon.png e apple-icon.png.
 }
 
 export default function RootLayout({
