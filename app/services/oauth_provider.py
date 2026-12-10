@@ -49,6 +49,7 @@ from mcp.server.auth.provider import (
     construct_redirect_uri,
 )
 from mcp.shared.auth import OAuthClientInformationFull, OAuthToken as OAuthTokenResponse
+from pydantic import AnyUrl
 from sqlalchemy import update
 from sqlalchemy.orm import Session
 
@@ -147,6 +148,39 @@ def is_allowed_redirect_uri(uri: str) -> bool:
         return (parsed.hostname or "").lower() in _LOOPBACK_HOSTS
     # Esquema próprio de aplicativo nativo.
     return True
+
+
+def _is_loopback_http(parsed) -> bool:
+    return (parsed.scheme or "").lower() == "http" and (parsed.hostname or "").lower() in _LOOPBACK_HOSTS
+
+
+def same_loopback_redirect(requested: str, registered: str) -> bool:
+    """
+    URL de retorno http em loopback igual à registrada a menos da porta.
+
+    Apps locais (Claude Code, IDEs) abrem uma porta efêmera a cada login, e o
+    RFC 8252 §7.3 manda o servidor aceitar qualquer porta nesse caso. Esquema,
+    host, caminho e query continuam tendo de ser idênticos.
+    """
+    req, reg = urlparse(requested), urlparse(registered)
+    if not (_is_loopback_http(req) and _is_loopback_http(reg)):
+        return False
+    return (
+        (req.hostname or "").lower() == (reg.hostname or "").lower()
+        and (req.path or "/") == (reg.path or "/")
+        and req.query == reg.query
+        and not req.fragment
+    )
+
+
+class RegisteredClient(OAuthClientInformationFull):
+    """Cliente salvo no banco; aceita qualquer porta em retorno de loopback."""
+
+    def validate_redirect_uri(self, redirect_uri: Optional[AnyUrl]) -> AnyUrl:
+        if redirect_uri is not None and self.redirect_uris and redirect_uri not in self.redirect_uris:
+            if any(same_loopback_redirect(str(redirect_uri), str(uri)) for uri in self.redirect_uris):
+                return redirect_uri
+        return super().validate_redirect_uri(redirect_uri)
 
 
 def redirect_display(uri: str) -> str:
@@ -273,7 +307,7 @@ class PesquisaGtinOAuthProvider:
             return row.client_info if row else None
 
         raw = await _in_db(_get)
-        return OAuthClientInformationFull.model_validate_json(raw) if raw else None
+        return RegisteredClient.model_validate_json(raw) if raw else None
 
     async def register_client(self, client_info: OAuthClientInformationFull) -> None:
         redirect_uris = [str(uri) for uri in (client_info.redirect_uris or [])]
@@ -568,7 +602,7 @@ def revoke_tokens_for_api_key(db: Session, api_key_id: int) -> None:
 
 def _load_client_info(db: Session, client_id: str) -> Optional[OAuthClientInformationFull]:
     row = db.query(OAuthClient).filter(OAuthClient.client_id == client_id).first()
-    return OAuthClientInformationFull.model_validate_json(row.client_info) if row else None
+    return RegisteredClient.model_validate_json(row.client_info) if row else None
 
 
 def client_display_name(client: Optional[OAuthClientInformationFull]) -> str:

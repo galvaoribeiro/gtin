@@ -422,6 +422,62 @@ def test_unknown_resource_is_rejected(client):
     assert response.headers["location"].startswith(REDIRECT_URI)
 
 
+def _authorize(client, registered, redirect_uri, challenge):
+    return client.get("/authorize", params={
+        "response_type": "code",
+        "client_id": registered["client_id"],
+        "redirect_uri": redirect_uri,
+        "code_challenge": challenge,
+        "code_challenge_method": "S256",
+        "state": "s",
+        "scope": "gtin",
+        "resource": f"{settings.API_PUBLIC_URL}{MCP_PATH}",
+    }, follow_redirects=False)
+
+
+@pytest.mark.parametrize("registered_uri,requested_uri", [
+    ("http://localhost/callback", "http://localhost:54321/callback"),
+    ("http://localhost:33418/callback", "http://localhost:40001/callback"),
+    ("http://127.0.0.1/callback", "http://127.0.0.1:61000/callback"),
+])
+def test_loopback_redirect_accepts_any_port(client, users, registered_uri, requested_uri):
+    """Claude Code e IDEs abrem uma porta nova a cada login (RFC 8252 §7.3)."""
+    registered = register(client, redirect_uris=(registered_uri,), client_name="Claude Code").json()
+    verifier, challenge = pkce_pair()
+    response = _authorize(client, registered, requested_uri, challenge)
+    assert response.status_code == 302, response.text
+    request_id = parse_qs(urlparse(response.headers["location"]).query)["req"][0]
+
+    approved = client.post(f"/v1/oauth/requests/{request_id}/approve", headers=jwt_for(users["user"]))
+    redirect_url = approved.json()["redirect_url"]
+    assert redirect_url.startswith(f"{requested_uri}?")
+    code = parse_qs(urlparse(redirect_url).query)["code"][0]
+
+    tokens = client.post("/token", data={
+        "grant_type": "authorization_code",
+        "code": code,
+        "redirect_uri": requested_uri,
+        "client_id": registered["client_id"],
+        "client_secret": registered["client_secret"],
+        "code_verifier": verifier,
+    })
+    assert tokens.status_code == 200, tokens.text
+
+
+@pytest.mark.parametrize("registered_uri,requested_uri", [
+    ("http://localhost/callback", "http://localhost:54321/outro"),
+    ("http://localhost/callback", "http://127.0.0.1:54321/callback"),
+    ("http://localhost/callback", "http://localhost.evil.com:54321/callback"),
+    (REDIRECT_URI, "https://claude.ai:8443/api/mcp/auth_callback"),
+])
+def test_redirect_mismatch_still_rejected(client, registered_uri, requested_uri):
+    registered = register(client, redirect_uris=(registered_uri,)).json()
+    _verifier, challenge = pkce_pair()
+    response = _authorize(client, registered, requested_uri, challenge)
+    assert response.status_code == 400
+    assert "invalid_request" in response.text
+
+
 def test_ensure_oauth_schema_adds_source_column(engine):
     with engine.begin() as conn:
         conn.execute(text("CREATE TABLE legacy_check (id INTEGER)"))
