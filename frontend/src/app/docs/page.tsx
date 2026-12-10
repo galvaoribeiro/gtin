@@ -129,6 +129,16 @@ export default function DocsPage() {
                   </p>
                 </Card>
               </div>
+              <div className="mt-4 rounded-lg border border-border bg-muted/40 p-4">
+                <p className="text-sm text-foreground">
+                  <span className="font-semibold">Usa Claude ou outro assistente de IA?</span> Consulte GTINs direto na
+                  conversa com o{" "}
+                  <a href="/docs/conector-ia" className="text-primary underline underline-offset-4">
+                    conector MCP do PesquisaGTIN
+                  </a>
+                  , sem programar.
+                </p>
+              </div>
           </section>
 
             <Separator />

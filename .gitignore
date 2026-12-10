@@ -2,6 +2,8 @@
 .env
 pyenv/
 docs/
+# A rota /docs do site é código, não documentação local.
+!frontend/src/app/docs/
 Microsoft/
 /app/loop.py
 /docker-compose.yml

@@ -75,8 +75,21 @@ const sections = [
     ],
   },
   {
+    id: "conector-ia",
+    title: "8. Conector para assistentes de IA (MCP)",
+    content: [
+      "O Pesquisa GTIN oferece um conector baseado no Model Context Protocol (MCP), no endereço https://api.pesquisagtin.com.br/mcp, que permite a assistentes de IA de terceiros, como o Claude, da Anthropic, consultar a base de produtos em nome do usuário. O conector só funciona depois que o próprio usuário autoriza o acesso na tela de consentimento do Pesquisa GTIN, e o acesso concedido é somente de leitura da base de produtos.",
+      "Dados tratados: (a) registro do aplicativo do assistente, com identificador do cliente, nome informado pelo aplicativo, URLs de retorno e endereço IP de quem fez o registro; (b) registro da autorização, com usuário, organização, data, escopo concedido e a entrada criada na área Chave de Acesso do painel para o conector, identificada como Conector de IA; (c) tokens de acesso e de renovação, armazenados somente na forma de hash criptográfico, com data de expiração; e (d) parâmetros que o assistente envia a cada ferramenta (códigos de barras, termos de busca por nome, marca ou NCM e paginação), usados apenas para processar a consulta e contabilizar o uso.",
+      "Dados que não tratamos: o conector não recebe nem armazena o conteúdo das conversas, arquivos, memória ou histórico do assistente de IA. O assistente também não recebe a senha, os dados de cobrança ou as chaves de API manuais do usuário.",
+      "Uso e armazenamento: os parâmetros das consultas não são gravados individualmente em nossa base; registramos apenas contadores agregados de uso por chave e por organização, como na API. Os dados de autorização e os hashes de tokens ficam no mesmo banco de dados da plataforma, sujeito às medidas de segurança descritas nesta Política.",
+      "Compartilhamento: as respostas às consultas (dados cadastrais e fiscais de produtos) são enviadas ao provedor do assistente de IA escolhido pelo usuário, que as trata de acordo com a sua própria política de privacidade. Não enviamos a esse provedor dados pessoais da conta além do necessário para concluir a autorização e não vendemos ou cedemos dados do conector a terceiros.",
+      "Retenção: tokens de acesso expiram em 1 hora e tokens de renovação em até 90 dias, sendo substituídos a cada renovação; tokens expirados são apagados em até 7 dias após a expiração. Pedidos e códigos de autorização expiram em minutos e são apagados em até 1 dia. O registro do aplicativo e a entrada do conector na área Chave de Acesso seguem os prazos aplicáveis às chaves de API e aos registros operacionais da conta.",
+      "Revogação: o usuário pode desconectar o assistente a qualquer momento na área Chave de Acesso do painel, o que invalida imediatamente todos os tokens daquele conector, ou pelas configurações do próprio assistente. Dúvidas e solicitações sobre o conector podem ser enviadas para contato@pesquisagtin.com.br.",
+    ],
+  },
+  {
     id: "retencao",
-    title: "8. Retenção e descarte",
+    title: "9. Retenção e descarte",
     content: [
       "Os dados pessoais serão mantidos pelo período necessário para cumprir as finalidades descritas nesta Política, atender exigências legais, resguardar direitos da controladora, solucionar disputas, prevenir fraude e manter a rastreabilidade mínima de eventos operacionais e financeiros.",
       "Prazos de retenção podem variar conforme a categoria do dado, o tipo de relação com o usuário, a existência de obrigação legal ou regulatória, o ciclo contratual, demandas de auditoria, cobrança, suporte, segurança ou defesa em processos.",
@@ -85,7 +98,7 @@ const sections = [
   },
   {
     id: "direitos",
-    title: "9. Direitos do titular",
+    title: "10. Direitos do titular",
     content: [
       "Nos termos da legislação aplicável, especialmente a LGPD, o titular pode solicitar confirmação da existência de tratamento, acesso, correção de dados incompletos ou desatualizados, anonimização, bloqueio ou eliminação quando cabível, portabilidade, informação sobre compartilhamentos e revisão de decisões eventualmente sujeitas às hipóteses legais.",
       "Quando o tratamento depender de consentimento, o titular também poderá solicitar a revogação, observadas as consequências práticas dessa revogação para funcionalidades eventualmente dependentes desse fundamento.",
@@ -95,7 +108,7 @@ const sections = [
   },
   {
     id: "seguranca",
-    title: "10. Segurança da informação",
+    title: "11. Segurança da informação",
     content: [
       "Adotamos medidas técnicas e organizacionais razoáveis para proteger dados pessoais contra acessos não autorizados, perda, destruição, alteração, divulgação indevida e outras formas de tratamento inadequado ou ilícito, de acordo com a natureza do serviço e os riscos envolvidos.",
       "Essas medidas podem incluir controle de autenticação, segregação de acesso, monitoramento, mecanismos de rate limiting, proteção de credenciais, uso de provedores especializados e revisão operacional de eventos de segurança.",
@@ -104,7 +117,7 @@ const sections = [
   },
   {
     id: "transferencia",
-    title: "11. Transferência internacional",
+    title: "12. Transferência internacional",
     content: [
       "Alguns provedores utilizados para hospedagem, infraestrutura, pagamentos, monitoramento ou suporte técnico podem armazenar ou processar dados fora do Brasil, inclusive em jurisdições com legislação distinta.",
       "Quando houver transferência internacional, adotaremos as medidas compatíveis e razoáveis exigidas pela legislação aplicável para preservar a proteção dos dados e a legitimidade do tratamento, conforme a natureza da operação e o papel do terceiro envolvido.",
@@ -112,7 +125,7 @@ const sections = [
   },
   {
     id: "publico",
-    title: "12. Público-alvo e limitações",
+    title: "13. Público-alvo e limitações",
     content: [
       "O serviço é direcionado prioritariamente a uso profissional e empresarial. A plataforma não é estruturada como produto voltado especificamente ao público infantil.",
       "O usuário deve fornecer apenas dados necessários ao uso adequado do serviço e evitar inserir informações excessivas, sensíveis ou inadequadas para as finalidades operacionais da plataforma, salvo quando estritamente exigido por obrigação legal ou fluxo contratual específico.",
@@ -120,7 +133,7 @@ const sections = [
   },
   {
     id: "alteracoes",
-    title: "13. Alterações desta Política",
+    title: "14. Alterações desta Política",
     content: [
       "Esta Política poderá ser atualizada periodicamente para refletir mudanças legais, regulatórias, contratuais, operacionais ou tecnológicas.",
       "A versão vigente será a publicada nesta página, com indicação da data de última atualização. O uso continuado do serviço após mudanças relevantes poderá caracterizar ciência da nova versão, sem prejuízo de comunicações adicionais quando exigidas por lei ou consideradas adequadas pela controladora.",
@@ -131,7 +144,7 @@ const sections = [
 export const metadata: Metadata = {
   title: "Política de Privacidade | Pesquisa GTIN",
   description:
-    "Conheça a Política de Privacidade do Pesquisa GTIN, incluindo LGPD, cookies, armazenamento local, cobrança e compartilhamento com terceiros.",
+    "Conheça a Política de Privacidade do Pesquisa GTIN, incluindo LGPD, cookies, armazenamento local, cobrança, conector para assistentes de IA e compartilhamento com terceiros.",
   alternates: {
     canonical: "https://pesquisagtin.com.br/politica-de-privacidade",
   },
@@ -176,6 +189,11 @@ export default function PrivacyPolicyPage() {
                 <p>
                   Usamos recursos técnicos como cookie funcional de interface e armazenamento local
                   para manter sessão autenticada no navegador.
+                </p>
+                <p>
+                  Quando você conecta um assistente de IA pelo conector MCP, ele só consulta a base de
+                  produtos, não tem acesso às suas conversas e pode ser desconectado a qualquer momento
+                  no painel.
                 </p>
                 <p>
                   Em planos pagos, dados de pagamento e assinatura são processados com apoio do
@@ -252,7 +270,7 @@ export default function PrivacyPolicyPage() {
               </Card>
 
               <div className="text-xs text-muted-foreground">
-                Última atualização: 22 de novembro de 2026.
+                Última atualização: 10 de dezembro de 2026.
               </div>
             </div>
           </div>

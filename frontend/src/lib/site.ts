@@ -25,6 +25,7 @@ export const PUBLIC_PAGES: Array<{
   { path: "/api", changeFrequency: "monthly", priority: 0.9 },
   { path: "/solucao-para-erp", changeFrequency: "monthly", priority: 0.9 },
   { path: "/docs", changeFrequency: "monthly", priority: 0.8 },
+  { path: "/docs/conector-ia", changeFrequency: "monthly", priority: 0.8 },
   { path: "/bulk", changeFrequency: "monthly", priority: 0.8 },
   { path: "/termos-de-uso", changeFrequency: "yearly", priority: 0.2 },
   { path: "/politica-de-privacidade", changeFrequency: "yearly", priority: 0.2 },
